@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import itertools
 import os
 import time
@@ -58,11 +59,11 @@ def main():
     with Pool(a.procs) as p:
         rows = [r for rs in p.imap_unordered(_run, J, chunksize=2) for r in rs]
     rows.sort(key=lambda r: (r["exp"], r["role"], r["reward"], r["beta"], r["lam"], r["seed"], r["step"]))
-    with open(os.path.join(a.out, "curves.csv"), "w", newline="") as f:
+    with gzip.open(os.path.join(a.out, "curves.csv.gz"), "wt", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
-    print(f"{len(J)} runs in {time.time() - t:.0f}s -> {a.out}/curves.csv")
+    print(f"{len(J)} runs in {time.time() - t:.0f}s -> {a.out}/curves.csv.gz")
 
 
 if __name__ == "__main__":
