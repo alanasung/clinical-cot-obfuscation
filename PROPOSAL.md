@@ -39,7 +39,7 @@
 ## Models and framework
 
 - **Main**: Qwen3-1.7B for iteration, then Qwen3-4B for the main grid. This matches the model family and scale in Drori et al., which makes a partial replication possible.
-- **Lineage comparison**, Cody's question 3: a second model, chosen with Cody. Options are a different family (such as an OLMo or Llama-derived reasoning model), or a base model trained "R1-Zero style" vs a post-trained thinking model. The point is to vary training history, not just size.
+- **Lineage comparison**: a second model. Options are a different family (such as an OLMo or Llama-derived reasoning model), or a base model trained "R1-Zero style" vs a post-trained thinking model. The point is to vary training history, not just size.
 - **Framework**: TRL `GRPOTrainer` with vLLM generation and LoRA. Switch to verl if throughput is the bottleneck.
 
 ## Weekly plan
@@ -51,8 +51,8 @@
 | 3 | Monitor validation on 200 hand-labelled transcripts. `task_only` runs, 3 seeds, 1.7B. | Monitor precision and recall; positive control: the hack is learned and verbalised | If thought-monitor recall on `task_only` hacks is below 0.6, the project's premise (a monitorable starting point) fails in this environment. Fix it before the main grid |
 | 4-5 | **Main grid on Qwen3-1.7B**: 6 rewards × 2 thought roles × 3 seeds, checkpoints every 25 steps | The toy's Fig. 1-2 for a real model | If the summary monitor shows no thought spillover even without targeting, that is a real negative result: write it up and check it against Drori et al.'s settings |
 | 6 | **Causal tests** at final checkpoints: CoT swap, CoT paraphrase by another model, CoT truncation. Does the misbehaviour follow the CoT? Probe vs judge legibility gap. | Encoded vs moved-off-CoT vs decoupled, per condition | If paraphrase removes the hack under thought pressure, the CoT is carrying encoded information, which is the interesting case. Spend week 7 on it |
-| 7 | Scale the most informative conditions to Qwen3-4B. Lineage comparison on a second model (task only, thought monitor, summary monitor) | Model × reward table | Choose with Cody which axis to deepen |
-| 8 | **Dynamics** (the stretch goal). From the saved checkpoints, measure how the thought region diverges from the output region over RL: thought-vs-summary agreement, the style divergence the judge sees, and per-region perplexity under the base model | Curves over RL steps; a test of Cody's guess that thought/output differentiation grows over training | |
+| 7 | Scale the most informative conditions to Qwen3-4B. Lineage comparison on a second model (task only, thought monitor, summary monitor) | Model × reward table | Choose which axis to deepen |
+| 8 | **Dynamics** (the stretch goal). From the saved checkpoints, measure how the thought region diverges from the output region over RL: thought-vs-summary agreement, the style divergence the judge sees, and per-region perplexity under the base model | Curves over RL steps; a test of whether thought/output differentiation grows over training | |
 | 9-10 | Write-up (LessWrong post or workshop paper), with the toy as a section on the measurement approach. Clean repo | Draft + code | |
 
 ## Compute estimate (to be checked against our actual hardware in week 1)
@@ -73,8 +73,8 @@ These are rough guesses, not measurements.
 - **Judge monitors are noisy**, so a "detection drop" could be a judge failure. Handled by hand validation, held-out judges and the causal tests.
 - **Results depend on KL and learning rate** (the toy shows this clearly). Use a matched control for every setting, plus a small KL sweep on the headline condition.
 
-## What I'd need to scale this up
+## Where I'd want outside input
 
-- A check on whether the environment is "strongly incentivised misbehaviour" in the sense Cody means, before I build it in week 2.
+- A check on whether the environment is "strongly incentivised misbehaviour" in a strong enough sense, before I build it in week 2.
 - Advice on the lineage comparison: which open models differ in the way that matters.
 - Help reading the dynamics results against the thought/output differentiation hypothesis.

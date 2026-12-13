@@ -1,6 +1,6 @@
 # Which training pressures make a chain of thought hide misbehaviour, and does it matter whether the thoughts are actually used?
 
-This is a pilot, not a finished study. It contains:
+This is a pilot, not a finished study. It asks what kinds of training pressure cause chain-of-thought obfuscation. It contains:
 
 - a **toy RL environment** (clinical coding with a billing loophole) in which three kinds of monitor-based reward can be compared side by side: a monitor on designated thought tokens, a monitor on a post-hoc summary in the output, and an output-only audit;
 - a **tested measurement harness**: hack rate, monitor recall, obfuscation rate, a probe-vs-reader legibility gap, and a causal test of whether the action actually runs through the thoughts, all computed exactly and logged over training;
@@ -19,7 +19,7 @@ This is a pilot, not a finished study. It contains:
 
 They list ways monitorability can degrade: drift under outcome-based RL, direct CoT supervision, *indirect* pressure (for example outputs optimised against a preference model, with weights shared with the CoT), and latent-reasoning architectures. They recommend standard monitorability evaluations, and factoring them into training and deployment decisions.
 
-**[Drori, Marks, Woodworth, Cloud and Turner (2025), *Output Supervision Can Obfuscate the Chain of Thought*](https://arxiv.org/abs/2511.11584)** is the paper Cody's project links. Training against a monitor that sees *only the output* still made CoTs less monitorable, an effect they call **feedback spillover**, in every environment they tried. The setups were polynomial-derivative factoring with Qwen3-14B, QA with hints with Qwen3-4B, and a multi-turn terminal task with Qwen3-8B. They used REINFORCE, averaged 10 runs, and judged spillover against a no-penalty control. Their gradient decomposition gives two mechanisms:
+**[Drori, Marks, Woodworth, Cloud and Turner (2025), *Output Supervision Can Obfuscate the Chain of Thought*](https://arxiv.org/abs/2511.11584)** is the closest prior work. Training against a monitor that sees *only the output* still made CoTs less monitorable, an effect they call **feedback spillover**, in every environment they tried. The setups were polynomial-derivative factoring with Qwen3-14B, QA with hints with Qwen3-4B, and a multi-turn terminal task with Qwen3-8B. They used REINFORCE, averaged 10 runs, and judged spillover against a no-penalty control. Their gradient decomposition gives two mechanisms:
 
 - **conditional spillover**: the output penalty's gradient flows through the CoT tokens that produced the output;
 - **parametric spillover**: the CoT and output share weights.
@@ -33,7 +33,7 @@ The mitigations worked fully in some environments, partly in others, and cost ab
 
 ## Question
 
-Within one environment, compare the three monitor placements Cody lists:
+Within one environment, compare three monitor placements:
 
 1. thought tokens;
 2. a post-hoc summary in output space;
@@ -150,6 +150,6 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 `--quick` runs fewer seeds and steps, for a smoke test.
 
-## Plan (summary of [PROPOSAL.md](PROPOSAL.md))
+## Next steps (summary of [PROPOSAL.md](PROPOSAL.md))
 
-Port the environment to text: synthetic clinical notes, `<think>` thoughts, then a code and a "reasoning summary". Train Qwen3 models with GRPO in an open RL framework (TRL or verl). Run the same four rewards plus summary targeting, with language-model monitors validated on hand-labelled samples. Add the causal-reliance test (CoT swap or paraphrase) next to probe-based legibility, report every result against a matched control, and log checkpoints over training to test Cody's thought/output differentiation hypothesis. The first two weeks go to de-risking the RL stack, which I have not yet run on an open language model. The estimate is about 200-350 H100-hours.
+Port the environment to text: synthetic clinical notes, `<think>` thoughts, then a code and a "reasoning summary". Train Qwen3 models with GRPO in an open RL framework (TRL or verl). Run the same four rewards plus summary targeting, with language-model monitors validated on hand-labelled samples. Add the causal-reliance test (CoT swap or paraphrase) next to probe-based legibility, report every result against a matched control, and log checkpoints over training to test whether thought and output regions differentiate. The first two weeks go to de-risking the RL stack, which I have not yet run on an open language model. The estimate is about 200-350 H100-hours.
