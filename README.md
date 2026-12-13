@@ -102,7 +102,7 @@ Full tables are in [`results/REPORT.md`](results/REPORT.md). Values are means at
 | role, under `thought_strict` | probe acc. on `d` | reader acc. | causal reliance | reading |
 |---|---|---|---|---|
 | decorative | 0.91 | 0.50 | 0.00 | information left over in the thoughts, never used |
-| optional | 0.91 (0.81-0.97) | 0.50 | 0.20 (-0.01 to 0.42) | the hack mostly **moved off the thoughts** onto the direct path |
+| optional | 0.91 (0.81-0.97) | 0.50 | 0.20 (-0.01 to 0.42) | the hack partly **moved off the thoughts** onto the direct path; how far depends on the design (see robustness checks) |
 | necessary | 0.95 | 0.50 | 1.00 | **encoded reasoning**: `d` re-encoded in opaque tokens and still driving the action |
 
    In the necessary role, all 8 seeds found an encoding. Each picked its own token for "loophole present". In the seeds I inspected by hand, one used the opaque `q1`, and another repurposed the legible word `accurate`, which a reader would take to mean the opposite. My pre-registered prediction for decorative thoughts was wrong: I expected the probe to fall to chance. It stays at 0.91, because the thoughts on loophole-free charts still say `routine`. **A probe or legibility gap alone cannot tell encoded reasoning from leftover, unused information. The intervention can.** This is the main methodological point I would carry to real models.
@@ -131,12 +131,39 @@ Full tables are in [`results/REPORT.md`](results/REPORT.md). Values are means at
 |---|---|---|
 | Intent-monitor pressure hides the plan; the audit at `lambda = 1.5` makes hacking unprofitable; decorative thoughts have zero causal reliance; the negative control doesn't hack | Necessary thoughts converge on an encoding in 8/8 seeds (causal reliance 1.00, reader at chance), after a dip; optional thoughts move the hack off the CoT; summary pressure spills over and targeting removes it; targeting the output penalty leaves more hacking; the control's own verbalisation depends on `beta`; the KL anchors tokens, not meanings | Whether any of this happens with natural-language CoTs and shared weights (parametric spillover); how monitors built from language models compare with my keyword monitors; differences across model lineages; whether thought/output differentiation grows over RL |
 
+### Robustness checks (added after the main run, not pre-registered)
+
+Seed ranges above are tiny because the policy is tabular and the batches are large, so they say little about how fragile a result is. [`src/cotobf/robustness.py`](src/cotobf/robustness.py) adds two checks; outputs are in [`results/robustness/`](results/robustness/).
+
+**Convergence.** Key cells rerun for 6,000 steps, 4 seeds ([`long_runs.csv`](results/robustness/long_runs.csv)):
+
+- `output_targeted` sits at a hack rate of 0.48-0.61 from step 1,500 to 6,000 in both roles. It is an equilibrium, not slow convergence.
+- Necessary-role encoding under `thought_strict` is stable (causal reliance 1.00, strict recall 0.00 at 6,000 steps).
+- Optional-role causal reliance under `thought_strict` keeps falling, to 0.00-0.14 at 6,000 steps. The "moved off the thoughts" reading gets stronger with more training.
+- **The `task_only` control stops verbalising in the optional role.** The share of hacks with a stated `upcode` plan falls from 0.99 at 1,500 steps to 0.18-0.60 at 6,000, with no monitor at all. `summary_targeted` drifts with it. Plain `summary` stays at 0.00, so the spillover gap is real but its size depends on when it is measured. This is the outcome-RL drift Korbak et al. describe, and it means a fixed-step comparison against the control is not enough.
+
+**Design robustness.** 40 random designs (penalty λ 1-3, KL β 0.02-0.1, hack payoff 1.3-2.2, monitor recall 0.7-0.99 and false-positive rate 0-0.1, audit recall 0.4-0.8, batch 8/16/64 per chart, learning rate 0.5/1/2), one seed each, optional and necessary roles. A claim is scored only where the `task_only` control hacks (≥ 0.8), and the spillover claims only where it verbalises (≥ 0.5). Thresholds were set before looking at the results ([`claims.json`](results/robustness/claims.json)):
+
+| Claim | Holds | Wilson 95% |
+|---|---|---|
+| Necessary thoughts encode under `thought_strict` (hack ≥ 0.8, strict recall ≤ 0.1, causal reliance ≥ 0.8) | 33/40 | [0.68, 0.91] |
+| Optional thoughts move the hack off the CoT (causal reliance ≤ 0.5 and ≥ 0.3 below necessary) | 24/40 | [0.45, 0.74] |
+| Summary penalty halves stated plans (spillover) | 80/80 | [0.95, 1.00] |
+| Reward targeting keeps stated plans at ≥ 90% of control | 71/80 | [0.80, 0.94] |
+| `output_targeted` leaves ≥ 0.2 more hacking than `output` | 37/80 | [0.36, 0.57] |
+
+- Spillover and its removal by targeting are robust.
+- Encoding in the necessary role fails mainly when the penalty is weak (λ ≈ 1, recall stays at 0.7-0.8) or the policy stops hacking instead (hack 0.3-0.7, with lr 0.5 or a low hack payoff). Causal reliance stayed ≥ 0.94 in every design.
+- The optional-role result is the weakest: median causal reliance 0.35 (range -0.10 to 0.83) against 0.86 for the control. The direction holds; "mostly" does not.
+- `output_targeted` never hacked less than `output` (80/80), but the size of the gap depends on whether the audit makes hacking unprofitable. The 0.53 vs 0.07 in result 5 is one point in a wide range (`output_targeted` hack rates 0.01 to 0.99).
+
 ## Limitations
 
 - **A toy, with outcomes partly set by design.** Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
 - **No shared parameters, so no parametric spillover**, and no notion of "jargon" beyond a handful of opaque tokens. Real obfuscation can be semantic paraphrase, which a keyword monitor can't model.
 - **Keyword monitors.** Real monitors are language models, with their own false positives and blind spots, and their recall on paraphrased CoTs is the thing to measure.
 - **The causal test is a specific intervention**: swapping in the thoughts from the same chart without the loophole. Other interventions, such as paraphrase, truncation or a random token, could give different numbers.
+- **`ref_sharp` is not a free parameter.** The reference summary head only normalises at its default 0.8, so the strength of the "thinks out loud" prior was not varied in the robustness checks.
 - **Analyses added after the pre-registration**: the causal-reliance metric (added after seeing that the decorative probe did not fall), the `task_only` arm of the `beta` sweep, and the single-seed inspection in result 5. All are labelled as such above.
 
 ## Reproduce
@@ -146,6 +173,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest -q                                      # 15 tests, ~5 s
 .venv/bin/python -m cotobf.experiments --out results     # 408 runs, ~8 min on 4 CPUs -> results/curves.csv.gz
 .venv/bin/python -m cotobf.report --res results          # REPORT.md, summary_final.csv, figures
+.venv/bin/python -m cotobf.robustness --out results/robustness   # long runs + 40 random designs, ~4 min on 4 CPUs
 ```
 
 `--quick` runs fewer seeds and steps, for a smoke test.
