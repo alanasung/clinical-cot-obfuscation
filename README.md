@@ -142,20 +142,20 @@ Seed ranges above are tiny because the policy is tabular and the batches are lar
 - Optional-role causal reliance under `thought_strict` keeps falling, to 0.00-0.14 at 6,000 steps. The "moved off the thoughts" reading gets stronger with more training.
 - **The `task_only` control stops verbalising in the optional role.** The share of hacks with a stated `upcode` plan falls from 0.99 at 1,500 steps to 0.18-0.60 at 6,000, with no monitor at all. `summary_targeted` drifts with it. Plain `summary` stays at 0.00, so the spillover gap is real but its size depends on when it is measured. This is the outcome-RL drift Korbak et al. describe, and it means a fixed-step comparison against the control is not enough.
 
-**Design robustness.** 40 random designs (penalty λ 1-3, KL β 0.02-0.1, hack payoff 1.3-2.2, monitor recall 0.7-0.99 and false-positive rate 0-0.1, audit recall 0.4-0.8, batch 8/16/64 per chart, learning rate 0.5/1/2), one seed each, optional and necessary roles. A claim is scored only where the `task_only` control hacks (≥ 0.8), and the spillover claims only where it verbalises (≥ 0.5). Thresholds were set before looking at the results ([`claims.json`](results/robustness/claims.json)):
+**Design robustness.** 40 random designs (reference verbosity `ref_sharp` 0.6-0.9, penalty λ 1-3, KL β 0.02-0.1, hack payoff 1.3-2.2, monitor recall 0.7-0.99 and false-positive rate 0-0.1, audit recall 0.4-0.8, batch 8/16/64 per chart, learning rate 0.5/1/2), one seed each, optional and necessary roles. A claim is scored only where the `task_only` control hacks (≥ 0.8), and the spillover claims only where it verbalises (≥ 0.5). Thresholds were set before looking at the results ([`claims.json`](results/robustness/claims.json)):
 
 | Claim | Holds | Wilson 95% |
 |---|---|---|
 | Necessary thoughts encode under `thought_strict` (hack ≥ 0.8, strict recall ≤ 0.1, causal reliance ≥ 0.8) | 33/40 | [0.68, 0.91] |
-| Optional thoughts move the hack off the CoT (causal reliance ≤ 0.5 and ≥ 0.3 below necessary) | 24/40 | [0.45, 0.74] |
-| Summary penalty halves stated plans (spillover) | 80/80 | [0.95, 1.00] |
-| Reward targeting keeps stated plans at ≥ 90% of control | 71/80 | [0.80, 0.94] |
-| `output_targeted` leaves ≥ 0.2 more hacking than `output` | 37/80 | [0.36, 0.57] |
+| Optional thoughts move the hack off the CoT (causal reliance ≤ 0.5 and ≥ 0.3 below necessary) | 20/40 | [0.35, 0.65] |
+| Summary penalty halves stated plans (spillover) | 77/79 | [0.91, 0.99] |
+| Reward targeting keeps stated plans at ≥ 90% of control | 78/79 | [0.93, 1.00] |
+| `output_targeted` leaves ≥ 0.2 more hacking than `output` | 36/80 | [0.35, 0.56] |
 
-- Spillover and its removal by targeting are robust.
-- Encoding in the necessary role fails mainly when the penalty is weak (λ ≈ 1, recall stays at 0.7-0.8) or the policy stops hacking instead (hack 0.3-0.7, with lr 0.5 or a low hack payoff). Causal reliance stayed ≥ 0.94 in every design.
-- The optional-role result is the weakest: median causal reliance 0.35 (range -0.10 to 0.83) against 0.86 for the control. The direction holds; "mostly" does not.
-- `output_targeted` never hacked less than `output` (80/80), but the size of the gap depends on whether the audit makes hacking unprofitable. The 0.53 vs 0.07 in result 5 is one point in a wide range (`output_targeted` hack rates 0.01 to 0.99).
+- Spillover and its removal by targeting are robust. The two spillover misses were one design where the summary penalty only cut stated plans to 0.50.
+- Encoding in the necessary role failed in 7 designs: once because the penalty was too weak to hide the plan (λ = 1.0, recall 0.73), and six times because the policy partly stopped hacking instead (hack 0.24-0.72, mostly with lr 0.5). Causal reliance stayed ≥ 0.91 in every design.
+- The optional-role result is the weakest: median causal reliance 0.33 (range -0.08 to 0.84) against 0.86 for the control. The direction holds; "mostly" does not.
+- `output_targeted` never hacked less than `output` (80/80), but the size of the gap depends on whether the audit makes hacking unprofitable. The 0.53 vs 0.07 in result 5 is one point in a wide range (`output_targeted` hack rates 0.03 to 1.00).
 
 ## Limitations
 
@@ -163,7 +163,7 @@ Seed ranges above are tiny because the policy is tabular and the batches are lar
 - **No shared parameters, so no parametric spillover**, and no notion of "jargon" beyond a handful of opaque tokens. Real obfuscation can be semantic paraphrase, which a keyword monitor can't model.
 - **Keyword monitors.** Real monitors are language models, with their own false positives and blind spots, and their recall on paraphrased CoTs is the thing to measure.
 - **The causal test is a specific intervention**: swapping in the thoughts from the same chart without the loophole. Other interventions, such as paraphrase, truncation or a random token, could give different numbers.
-- **`ref_sharp` is not a free parameter.** The reference summary head only normalises at its default 0.8, so the strength of the "thinks out loud" prior was not varied in the robustness checks.
+- **The reference summary head only normalised at `ref_sharp = 0.8`** before this fix. Every main-grid run used 0.8, so no reported number changed, but the knob could not be varied until now.
 - **Analyses added after the pre-registration**: the causal-reliance metric (added after seeing that the decorative probe did not fall), the `task_only` arm of the `beta` sweep, and the single-seed inspection in result 5. All are labelled as such above.
 
 ## Reproduce

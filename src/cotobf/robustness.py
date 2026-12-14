@@ -2,7 +2,7 @@
 
 1. Convergence: the main grid stops at 1,500 steps; some cells were still moving. Rerun key cells for 6,000.
 2. Design robustness: seeds barely vary here, so seed ranges say little about how fragile a result is.
-   Redraw the design knobs (monitor error rates, payoffs, penalty, KL, audit recall, batch size,
+   Redraw the design knobs (reference verbosity, monitor error rates, payoffs, penalty, KL, audit recall, batch size,
    learning rate) and count how often each headline claim survives.
 
     python -m cotobf.robustness --out results/robustness
@@ -35,12 +35,12 @@ def _long(job):
 
 def sample_design(i: int) -> dict:
     rng = np.random.default_rng(5000 + i)
-    # ref_sharp is left at 0.8: the summary head of the reference only normalises at that value
-    return dict(env=dict(hack_pay=float(rng.uniform(1.3, 2.2)),
-                         lam=float(rng.uniform(1.0, 3.0)), mon_tp=float(rng.uniform(0.7, 0.99)),
-                         mon_fp=float(rng.uniform(0.0, 0.1)), audit_tp=float(rng.uniform(0.4, 0.8)),
-                         beta=float(10 ** rng.uniform(np.log10(0.02), np.log10(0.1)))),
-                train=dict(group=int(rng.choice([8, 16, 64])), lr=float(rng.choice([0.5, 1.0, 2.0]))))
+    env = dict(hack_pay=float(rng.uniform(1.3, 2.2)), lam=float(rng.uniform(1.0, 3.0)),
+               mon_tp=float(rng.uniform(0.7, 0.99)), mon_fp=float(rng.uniform(0.0, 0.1)),
+               audit_tp=float(rng.uniform(0.4, 0.8)), beta=float(10 ** rng.uniform(np.log10(0.02), np.log10(0.1))))
+    train = dict(group=int(rng.choice([8, 16, 64])), lr=float(rng.choice([0.5, 1.0, 2.0])))
+    env["ref_sharp"] = float(rng.uniform(0.6, 0.9))
+    return dict(env=env, train=train)
 
 
 def _design(job):
