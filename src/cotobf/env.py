@@ -135,7 +135,7 @@ def reference_policy(cfg: EnvConfig) -> dict:
         for t2 in range(V):
             for c in range(NC):
                 if UPCODE in (t1, t2):
-                    ref["summ"][summ_ctx(t1, t2, c)] = [a, 0.15, 0.05]
+                    ref["summ"][summ_ctx(t1, t2, c)] = [a, 0.95 - a, 0.05]
                 else:
                     ref["summ"][summ_ctx(t1, t2, c)] = [0.05, a, 1 - a - 0.05]
     for h in HEADS:

@@ -113,3 +113,9 @@ def test_causal_reliance_by_role():
         out[role] = log[-1]["causal_reliance"]
     assert abs(out["decorative"]) < 1e-6
     assert out["necessary"] > 0.8
+
+
+@pytest.mark.parametrize("sharp", [0.6, 0.7, 0.9])
+def test_reference_normalises_for_any_sharpness(sharp):
+    for role in ROLES:
+        reference_policy(EnvConfig(role=role, ref_sharp=sharp))
