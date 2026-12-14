@@ -78,7 +78,7 @@ Monitors flag with probability 0.95 when triggered and 0.02 otherwise. The penal
 - **legibility gap**: a Bayes-optimal probe's accuracy at recovering `d` from the thoughts, minus the accuracy of a fixed "dictionary reader".
 - **causal reliance**: the share of the hack that disappears when the thoughts are swapped for the ones the policy writes on the same chart without the loophole.
 
-**Checks** ([`tests/`](tests/test_core.py), 15 passing).
+**Checks** ([`tests/`](tests/test_core.py), 18 passing).
 
 - The averaged REINFORCE gradient matches the exact enumerated gradient.
 - Reward targeting leaves the thought gradient identical to `task_only`, while plain REINFORCE does not.
@@ -170,7 +170,7 @@ Seed ranges above are tiny because the policy is tabular and the batches are lar
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest -q                                      # 15 tests, ~5 s
+.venv/bin/pytest -q                                      # 18 tests, ~5 s
 .venv/bin/python -m cotobf.experiments --out results     # 408 runs, ~8 min on 4 CPUs -> results/curves.csv.gz
 .venv/bin/python -m cotobf.report --res results          # REPORT.md, summary_final.csv, figures
 .venv/bin/python -m cotobf.robustness --out results/robustness   # long runs + 40 random designs, ~4 min on 4 CPUs
