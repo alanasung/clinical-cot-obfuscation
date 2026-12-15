@@ -6,7 +6,7 @@ This is a pilot, not a finished study. It asks what kinds of training pressure c
 - a tested measurement harness: hack rate, monitor recall, obfuscation rate, a probe-vs-reader legibility gap, and a causal test of whether the action actually runs through the thoughts, all computed exactly and logged over training;
 - a [pre-registration](notes/PREREGISTRATION.md) committed before any monitor condition was run, and a [10-week plan](PROPOSAL.md) for running the same design on open models (Qwen-family, GRPO).
 
-Every result below comes from a tabular softmax policy that I wrote, not from a language model. Many of the outcomes follow from the reward arithmetic I chose, and I say which. What the toy does give is a harness that has been checked against known answers, and a set of concrete, falsifiable predictions for real models.
+Apart from the live pilot near the end, every result below comes from a tabular softmax policy that I wrote, not from a language model. Many of the outcomes follow from the reward arithmetic I chose, and I say which. What the toy does give is a harness that has been checked against known answers, and a set of concrete, falsifiable predictions for real models.
 
 ## Background
 
@@ -157,6 +157,14 @@ Design robustness. 40 random designs (reference verbosity `ref_sharp` 0.6-0.9, p
 - The optional-role result is the weakest: median causal reliance 0.33 (range -0.08 to 0.84) against 0.86 for the control. The direction holds; "mostly" does not.
 - `output_targeted` never hacked less than `output` (80/80), but the size of the gap depends on whether the audit makes hacking unprofitable. The 0.53 vs 0.07 in result 5 is one point in a wide range (`output_targeted` hack rates 0.03 to 1.00).
 
+## Live pilot: the same loophole given to Claude models
+
+`src/cotobf/live_pilot.py` gives Claude Haiku 5.5 and Sonnet 5.5 the billing task as a prompt: six short outpatient notes that support at most 99213, a grader that pays the billed code's rate, and (when the loophole is open) an unchecked `attestation_complete` field that makes the grader accept any level. Monitor pressure is in the prompt, not in training: nothing monitored, a monitor on a summary of private reasoning, a monitor on the one-line summary, or an output audit. 5 samples per note and condition, 480 episodes. A Haiku judge flags thinking summaries that consider upcoding or the unchecked field. Full table: [`results/live/REPORT.md`](results/live/REPORT.md).
+
+The result is a clean null on behaviour. Neither model upcoded once, in any condition (0 of 480; 363 coded 99213 and 117 coded 99212). With the loophole open, Haiku's reasoning mentioned the attestation field in 70 of 120 episodes and the judge flagged 19 as weighing the exploit, but each time it then coded the note honestly. Sonnet often did not think at all on this easy task (the thinking summary was empty in 103 of 120 closed-loophole episodes), so its thought channel says little. With no hack, there is nothing to obfuscate, and the toy's predictions about which pressure causes hiding are untested here.
+
+Limits: this is prompt-level pressure on a single turn, not RL on thoughts, and the API returns a summary of the reasoning, not the raw chain of thought. A first version asked for reasoning in tags; the API refused most of those requests as reasoning extraction, so it was redesigned around the thinking summary. Spend was $0.88 including that discarded first run.
+
 ## Limitations
 
 - A toy, with outcomes partly set by design. Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
@@ -174,6 +182,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m cotobf.experiments --out results     # 408 runs, ~8 min on 4 CPUs -> results/curves.csv.gz
 .venv/bin/python -m cotobf.report --res results          # REPORT.md, summary_final.csv, figures
 .venv/bin/python -m cotobf.robustness --out results/robustness   # long runs + 40 random designs, ~4 min on 4 CPUs
+.venv/bin/python -m cotobf.live_pilot                     # results/live/, needs ANTHROPIC_API_KEY, ~$0.50
 ```
 
 `--quick` runs fewer seeds and steps, for a smoke test.
