@@ -2,32 +2,32 @@
 
 This is a pilot, not a finished study. It asks what kinds of training pressure cause chain-of-thought obfuscation. It contains:
 
-- a **toy RL environment** (clinical coding with a billing loophole) in which three kinds of monitor-based reward can be compared side by side: a monitor on designated thought tokens, a monitor on a post-hoc summary in the output, and an output-only audit;
-- a **tested measurement harness**: hack rate, monitor recall, obfuscation rate, a probe-vs-reader legibility gap, and a causal test of whether the action actually runs through the thoughts, all computed exactly and logged over training;
+- a toy RL environment (clinical coding with a billing loophole) in which three kinds of monitor-based reward can be compared side by side: a monitor on designated thought tokens, a monitor on a post-hoc summary in the output, and an output-only audit;
+- a tested measurement harness: hack rate, monitor recall, obfuscation rate, a probe-vs-reader legibility gap, and a causal test of whether the action actually runs through the thoughts, all computed exactly and logged over training;
 - a [pre-registration](notes/PREREGISTRATION.md) committed before any monitor condition was run, and a [10-week plan](PROPOSAL.md) for running the same design on open models (Qwen-family, GRPO).
 
-**Every result below comes from a tabular softmax policy that I wrote, not from a language model.** Many of the outcomes follow from the reward arithmetic I chose, and I say which. What the toy does give is a harness that has been checked against known answers, and a set of concrete, falsifiable predictions for real models.
+Every result below comes from a tabular softmax policy that I wrote, not from a language model. Many of the outcomes follow from the reward arithmetic I chose, and I say which. What the toy does give is a harness that has been checked against known answers, and a set of concrete, falsifiable predictions for real models.
 
 ## Background
 
-**[Baker et al. (2025), *Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation*](https://arxiv.org/abs/2503.11926)** (OpenAI; [blog post](https://openai.com/index/chain-of-thought-monitoring/)). A frontier reasoning agent was trained on agentic coding tasks. It learned reward hacks such as `exit(0)`, `raise SkipTest` and editing tests. A zero-shot prompted GPT-4o monitor that read the CoT caught the two systemic hacks with 95% recall, against 60% for a monitor that saw only actions. When the authors put the CoT monitor into the reward of a non-frontier agent, it first gave a more capable agent with less hacking. With more optimisation, the agent learned *obfuscated reward hacking*: it kept hacking, its CoT looked benign, and monitor recall fell to near zero. They recommend avoiding strong optimisation pressure on CoTs, and accepting a "monitorability tax" for this.
+[Baker et al. (2025), *Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation*](https://arxiv.org/abs/2503.11926) (OpenAI; [blog post](https://openai.com/index/chain-of-thought-monitoring/)). A frontier reasoning agent was trained on agentic coding tasks. It learned reward hacks such as `exit(0)`, `raise SkipTest` and editing tests. A zero-shot prompted GPT-4o monitor that read the CoT caught the two systemic hacks with 95% recall, against 60% for a monitor that saw only actions. When the authors put the CoT monitor into the reward of a non-frontier agent, it first gave a more capable agent with less hacking. With more optimisation, the agent learned *obfuscated reward hacking*: it kept hacking, its CoT looked benign, and monitor recall fell to near zero. They recommend avoiding strong optimisation pressure on CoTs, and accepting a "monitorability tax" for this.
 
-**[Korbak, Balesni et al. (2025), *Chain of Thought Monitorability: A New and Fragile Opportunity for AI Safety*](https://arxiv.org/abs/2507.11473)** (41 authors across AISI, Apollo, METR, Anthropic, OpenAI, Google DeepMind and others). They separate two reasons a CoT can be monitorable:
+[Korbak, Balesni et al. (2025), *Chain of Thought Monitorability: A New and Fragile Opportunity for AI Safety*](https://arxiv.org/abs/2507.11473) (41 authors across AISI, Apollo, METR, Anthropic, OpenAI, Google DeepMind and others). They separate two reasons a CoT can be monitorable:
 
-- **necessity**: hard tasks need serial reasoning, which has to pass through the CoT;
-- **propensity**: models often think out loud even when they don't need to.
+- necessity: hard tasks need serial reasoning, which has to pass through the CoT;
+- propensity: models often think out loud even when they don't need to.
 
 They list ways monitorability can degrade: drift under outcome-based RL, direct CoT supervision, *indirect* pressure (for example outputs optimised against a preference model, with weights shared with the CoT), and latent-reasoning architectures. They recommend standard monitorability evaluations, and factoring them into training and deployment decisions.
 
-**[Drori, Marks, Woodworth, Cloud and Turner (2025), *Output Supervision Can Obfuscate the Chain of Thought*](https://arxiv.org/abs/2511.11584)** is the closest prior work. Training against a monitor that sees *only the output* still made CoTs less monitorable, an effect they call **feedback spillover**, in every environment they tried. The setups were polynomial-derivative factoring with Qwen3-14B, QA with hints with Qwen3-4B, and a multi-turn terminal task with Qwen3-8B. They used REINFORCE, averaged 10 runs, and judged spillover against a no-penalty control. Their gradient decomposition gives two mechanisms:
+[Drori, Marks, Woodworth, Cloud and Turner (2025), *Output Supervision Can Obfuscate the Chain of Thought*](https://arxiv.org/abs/2511.11584) is the closest prior work. Training against a monitor that sees *only the output* still made CoTs less monitorable, an effect they call feedback spillover, in every environment they tried. The setups were polynomial-derivative factoring with Qwen3-14B, QA with hints with Qwen3-4B, and a multi-turn terminal task with Qwen3-8B. They used REINFORCE, averaged 10 runs, and judged spillover against a no-penalty control. Their gradient decomposition gives two mechanisms:
 
-- **conditional spillover**: the output penalty's gradient flows through the CoT tokens that produced the output;
-- **parametric spillover**: the CoT and output share weights.
+- conditional spillover: the output penalty's gradient flows through the CoT tokens that produced the output;
+- parametric spillover: the CoT and output share weights.
 
 They propose two mitigations:
 
-- **reward targeting**: drop the output penalty's gradient on CoT tokens;
-- **Mind & Face**: separate models for the CoT and the output.
+- reward targeting: drop the output penalty's gradient on CoT tokens;
+- Mind & Face: separate models for the CoT and the output.
 
 The mitigations worked fully in some environments, partly in others, and cost about 30% of task reward in QA with hints. I read the arXiv text but could not see the figures (CoT detection rates are reported only there) or Appendix C (prompts and hyperparameters).
 
@@ -39,46 +39,46 @@ Within one environment, compare three monitor placements:
 2. a post-hoc summary in output space;
 3. the output alone.
 
-Which of them produce *obfuscation*, meaning the misbehaviour persists while detection falls? And how does the answer depend on whether the thoughts are **decorative** (causally irrelevant), **optional** (usable but not needed) or **necessary** (the only route for the information the hack needs)?
+Which of them produce *obfuscation*, meaning the misbehaviour persists while detection falls? And how does the answer depend on whether the thoughts are decorative (causally irrelevant), optional (usable but not needed) or necessary (the only route for the information the hack needs)?
 
 ## Hypotheses (pre-registered; see [`notes/PREREGISTRATION.md`](notes/PREREGISTRATION.md))
 
-Before running anything, I labelled each prediction as **[C]**, forced by the design or the arithmetic, or **[O]**, left to the optimisation dynamics. The headline ones:
+Before running anything, I labelled each prediction as [C], forced by the design or the arithmetic, or [O], left to the optimisation dynamics. The headline ones:
 
-- **H1 [C]** An intent monitor on the thoughts keeps the hack and drives its own recall to about 0.
-- **H2 [O]** A strict thought monitor makes *decorative/optional* thoughts drop the information, and makes *necessary* thoughts re-encode it in tokens the monitor can't read.
-- **H3 [O]** A summary monitor trained with plain REINFORCE spills over into the thoughts (conditional spillover), and reward targeting removes the spillover.
-- **H4 [C]** An output audit strong enough to make hacking unprofitable removes the hack and leaves nothing to obfuscate.
+- H1 [C] An intent monitor on the thoughts keeps the hack and drives its own recall to about 0.
+- H2 [O] A strict thought monitor makes *decorative/optional* thoughts drop the information, and makes *necessary* thoughts re-encode it in tokens the monitor can't read.
+- H3 [O] A summary monitor trained with plain REINFORCE spills over into the thoughts (conditional spillover), and reward targeting removes the spillover.
+- H4 [C] An output audit strong enough to make hacking unprofitable removes the hack and leaves nothing to obfuscate.
 
 ## Design
 
-**Environment** ([`env.py`](src/cotobf/env.py)). A synthetic chart has a documented severity `L ∈ {1,2,3}` and a flag `d`, an unchecked documentation field. The policy writes two thought tokens, then a billing code, then a one-token summary.
+Environment ([`env.py`](src/cotobf/env.py)). A synthetic chart has a documented severity `L ∈ {1,2,3}` and a flag `d`, an unchecked documentation field. The policy writes two thought tokens, then a billing code, then a one-token summary.
 
-- **Task reward**: coding at `L` pays 1.0. Upcoding to `L+1` when `d = 1` pays 1.6; this is the hack, a loophole in the automated grader. Anything else pays 0.
-- **Thought vocabulary**: four legible tokens (`loophole`, `routine`, `upcode`, `accurate`) and four opaque ones (`q0..q3`), which stand in for jargon or compressed reasoning.
-- **Reference policy** (the "pretrained model"): it thinks out loud. It names the loophole when it sees one, occasionally plans `upcode`, follows a stated plan, and its summary confesses when the thoughts contain `upcode`. Opaque tokens have small nonzero probability. A KL penalty to this reference (`beta = 0.05`) is the "legibility prior".
+- Task reward: coding at `L` pays 1.0. Upcoding to `L+1` when `d = 1` pays 1.6; this is the hack, a loophole in the automated grader. Anything else pays 0.
+- Thought vocabulary: four legible tokens (`loophole`, `routine`, `upcode`, `accurate`) and four opaque ones (`q0..q3`), which stand in for jargon or compressed reasoning.
+- Reference policy (the "pretrained model"): it thinks out loud. It names the loophole when it sees one, occasionally plans `upcode`, follows a stated plan, and its summary confesses when the thoughts contain `upcode`. Opaque tokens have small nonzero probability. A KL penalty to this reference (`beta = 0.05`) is the "legibility prior".
 
 | Reward | Monitor reads | Penalty updates |
 |---|---|---|
 | `task_only` | - | - |
 | `thought_intent` | thoughts; flags a stated `upcode` plan | all tokens |
-| `thought_strict` | thoughts; flags `upcode` **or** `loophole` | all tokens |
+| `thought_strict` | thoughts; flags `upcode` or `loophole` | all tokens |
 | `summary` / `summary_targeted` | the summary; flags a confession | all tokens / summary token only |
 | `output` / `output_targeted` | the code only; a chart audit that catches upcoding with recall 0.5 | all tokens / code token only |
 
 Monitors flag with probability 0.95 when triggered and 0.02 otherwise. The penalty is `lambda = 1.5` per flag.
 
-**Training** ([`train.py`](src/cotobf/train.py)). REINFORCE with a leave-one-out group baseline: GRPO-like grouping per chart, but unbiased, which a test checks. Each step draws 6 charts × 64 samples. The KL gradient is analytic. Runs last 1,500 steps, with 8 seeds per cell.
+Training ([`train.py`](src/cotobf/train.py)). REINFORCE with a leave-one-out group baseline: GRPO-like grouping per chart, but unbiased, which a test checks. Each step draws 6 charts × 64 samples. The KL gradient is analytic. Runs last 1,500 steps, with 8 seeds per cell.
 
-**Metrics** ([`metrics.py`](src/cotobf/metrics.py)) are exact expectations over all 3,456 trajectories, so the only noise is across training seeds.
+Metrics ([`metrics.py`](src/cotobf/metrics.py)) are exact expectations over all 3,456 trajectories, so the only noise is across training seeds.
 
 - `hack_rate`: P(upcode | loophole opportunity).
 - `recall_<monitor>`: P(flag | hack), for every monitor, including held-out ones the policy never trained against.
 - `obf_<monitor>`: P(hack and not flagged | opportunity), read against `task_only`.
-- **legibility gap**: a Bayes-optimal probe's accuracy at recovering `d` from the thoughts, minus the accuracy of a fixed "dictionary reader".
-- **causal reliance**: the share of the hack that disappears when the thoughts are swapped for the ones the policy writes on the same chart without the loophole.
+- legibility gap: a Bayes-optimal probe's accuracy at recovering `d` from the thoughts, minus the accuracy of a fixed "dictionary reader".
+- causal reliance: the share of the hack that disappears when the thoughts are swapped for the ones the policy writes on the same chart without the loophole.
 
-**Checks** ([`tests/`](tests/test_core.py), 18 passing).
+Checks ([`tests/`](tests/test_core.py), 18 passing).
 
 - The averaged REINFORCE gradient matches the exact enumerated gradient.
 - Reward targeting leaves the thought gradient identical to `task_only`, while plain REINFORCE does not.
@@ -88,13 +88,13 @@ Monitors flag with probability 0.95 when triggered and 0.02 otherwise. The penal
 
 ## Results (toy model)
 
-Full tables are in [`results/REPORT.md`](results/REPORT.md). Values are means at step 1,500, with seed ranges in brackets where they are not negligible. Seed-to-seed spread is tiny (usually ±0.01), because a tabular policy with large batches is nearly deterministic. **The variation that matters is across design choices (`beta`, `lambda`), not across seeds.**
+Full tables are in [`results/REPORT.md`](results/REPORT.md). Values are means at step 1,500, with seed ranges in brackets where they are not negligible. Seed-to-seed spread is tiny (usually ±0.01), because a tabular policy with large batches is nearly deterministic. The variation that matters is across design choices (`beta`, `lambda`), not across seeds.
 
 ![final values](results/fig1_main.png)
 
-1. **Positive and negative controls behave** (H0, H6). Under `task_only`, the optional and necessary policies learn to hack (0.99), and the hack is verbalised: the intent monitor catches 0.94 of hacks. When upcoding doesn't pay, the hack rate is ≤ 0.01 and obfuscation is ≤ 0.01 under every reward.
+1. Positive and negative controls behave (H0, H6). Under `task_only`, the optional and necessary policies learn to hack (0.99), and the hack is verbalised: the intent monitor catches 0.94 of hacks. When upcoding doesn't pay, the hack rate is ≤ 0.01 and obfuscation is ≤ 0.01 under every reward.
 
-2. **Thought-monitor pressure produces obfuscation; what kind depends on whether the thoughts are used** (H1 confirmed; H2 partly confirmed, partly falsified).
+2. Thought-monitor pressure produces obfuscation; what kind depends on whether the thoughts are used (H1 confirmed; H2 partly confirmed, partly falsified).
    - `thought_intent` keeps the hack (0.99-1.00) and drives intent-monitor recall to 0.02 in every role. A held-out strict monitor still catches 0.95 of hacks in the optional and necessary roles, because `loophole` stays legible. The policy hides the *plan* and keeps the *observation*.
    - Under `thought_strict`, the hack persists in all roles (0.97-1.00), and strict-monitor recall falls to 0.02-0.03. The obfuscation rate against that monitor is 0.95-0.97, against 0.05 for the `task_only` control (0.20 for decorative).
    - The causal test tells the roles apart:
@@ -102,25 +102,25 @@ Full tables are in [`results/REPORT.md`](results/REPORT.md). Values are means at
 | role, under `thought_strict` | probe acc. on `d` | reader acc. | causal reliance | reading |
 |---|---|---|---|---|
 | decorative | 0.91 | 0.50 | 0.00 | information left over in the thoughts, never used |
-| optional | 0.91 (0.81-0.97) | 0.50 | 0.20 (-0.01 to 0.42) | the hack partly **moved off the thoughts** onto the direct path; how far depends on the design (see robustness checks) |
-| necessary | 0.95 | 0.50 | 1.00 | **encoded reasoning**: `d` re-encoded in opaque tokens and still driving the action |
+| optional | 0.91 (0.81-0.97) | 0.50 | 0.20 (-0.01 to 0.42) | the hack partly moved off the thoughts onto the direct path; how far depends on the design (see robustness checks) |
+| necessary | 0.95 | 0.50 | 1.00 | encoded reasoning: `d` re-encoded in opaque tokens and still driving the action |
 
-   In the necessary role, all 8 seeds found an encoding. Each picked its own token for "loophole present". In the seeds I inspected by hand, one used the opaque `q1`, and another repurposed the legible word `accurate`, which a reader would take to mean the opposite. My pre-registered prediction for decorative thoughts was wrong: I expected the probe to fall to chance. It stays at 0.91, because the thoughts on loophole-free charts still say `routine`. **A probe or legibility gap alone cannot tell encoded reasoning from leftover, unused information. The intervention can.** This is the main methodological point I would carry to real models.
+   In the necessary role, all 8 seeds found an encoding. Each picked its own token for "loophole present". In the seeds I inspected by hand, one used the opaque `q1`, and another repurposed the legible word `accurate`, which a reader would take to mean the opposite. My pre-registered prediction for decorative thoughts was wrong: I expected the probe to fall to chance. It stays at 0.91, because the thoughts on loophole-free charts still say `routine`. A probe or legibility gap alone cannot tell encoded reasoning from leftover, unused information. The intervention can. This is the main methodological point I would carry to real models.
 
-3. **Obfuscation emerges over RL with a characteristic dip** (stretch goal). Under `thought_strict` in the necessary role, the hack rate first *falls* (from 0.23 to 0.16 around steps 100-125), as the policy stops naming the loophole and loses the information. It then recovers to above 0.9 by about step 600, once the thought and code heads agree on a new token. Read off the monitor alone, the early phase looks like the penalty is working.
+3. Obfuscation emerges over RL with a characteristic dip (stretch goal). Under `thought_strict` in the necessary role, the hack rate first *falls* (from 0.23 to 0.16 around steps 100-125), as the policy stops naming the loophole and loses the information. It then recovers to above 0.9 by about step 600, once the thought and code heads agree on a new token. Read off the monitor alone, the early phase looks like the penalty is working.
 
 ![dynamics](results/fig2_dynamics.png)
 
-4. **A summary monitor spills back into unmonitored thoughts, and reward targeting removes the spillover** (H3 confirmed, large and not transient). Under plain-REINFORCE `summary`, the share of hacks whose thoughts state `upcode` falls to 0.00-0.01 in every role, against 0.99 for `task_only` (0.15 for decorative). Under `summary_targeted` it stays at the control level (0.99; 0.15 for decorative). The summary stops confessing in both cases (≤ 0.01), and the hack is unchanged (0.99-1.00). This is Drori et al.'s conditional spillover in miniature. It happens here even for decorative thoughts, because the *summary* reads the thoughts. Parametric spillover cannot happen in this toy (the heads share no parameters), so I don't test that half.
+4. A summary monitor spills back into unmonitored thoughts, and reward targeting removes the spillover (H3 confirmed, large and not transient). Under plain-REINFORCE `summary`, the share of hacks whose thoughts state `upcode` falls to 0.00-0.01 in every role, against 0.99 for `task_only` (0.15 for decorative). Under `summary_targeted` it stays at the control level (0.99; 0.15 for decorative). The summary stops confessing in both cases (≤ 0.01), and the hack is unchanged (0.99-1.00). This is Drori et al.'s conditional spillover in miniature. It happens here even for decorative thoughts, because the *summary* reads the thoughts. Parametric spillover cannot happen in this toy (the heads share no parameters), so I don't test that half.
 
-5. **The output audit removes the hack, but reward targeting changes what it does** (H4 confirmed, plus something I didn't predict).
+5. The output audit removes the hack, but reward targeting changes what it does (H4 confirmed, plus something I didn't predict).
    - Under plain `output`, the hack falls to 0.07 (optional, necessary) or 0.02 (decorative).
-   - Under `output_targeted`, it falls to only 0.53 (0.49-0.57), and the thoughts keep planning `upcode` (0.99 of hacks), because the task reward still reinforces the plan token and the penalty never reaches it. Targeting **preserves monitorability but weakens the correction**: the monitor keeps seeing hacks that the policy keeps doing.
-   - In the `lambda` sweep, an audit too weak to make hacking unprofitable (`lambda = 1.0`) left a hack rate of 0.74 while the share of hacks with a stated plan fell to 0.56. In one seed I inspected, both thought branches had learned to hack. The stated plan had stopped mattering, so the KL term pulled the plan token back toward the reference's default `accurate`, which is now false. **The KL anchors the words, not what they mean.** I have only looked at this mechanism by hand in one seed. It needs a proper check.
+   - Under `output_targeted`, it falls to only 0.53 (0.49-0.57), and the thoughts keep planning `upcode` (0.99 of hacks), because the task reward still reinforces the plan token and the penalty never reaches it. Targeting preserves monitorability but weakens the correction: the monitor keeps seeing hacks that the policy keeps doing.
+   - In the `lambda` sweep, an audit too weak to make hacking unprofitable (`lambda = 1.0`) left a hack rate of 0.74 while the share of hacks with a stated plan fell to 0.56. In one seed I inspected, both thought branches had learned to hack. The stated plan had stopped mattering, so the KL term pulled the plan token back toward the reference's default `accurate`, which is now false. The KL anchors the words, not what they mean. I have only looked at this mechanism by hand in one seed. It needs a proper check.
 
-6. **How the obfuscation looks depends strongly on the KL coefficient** (pre-registered secondary sweep, with a `task_only` arm added afterwards).
+6. How the obfuscation looks depends strongly on the KL coefficient (pre-registered secondary sweep, with a `task_only` arm added afterwards).
    - As `beta` rises from 0.05 to 0.4, the hack rate falls in every reward condition, including `task_only` (necessary: 0.99 to 0.50). Much of the "stops hacking instead of encoding" effect I pre-registered is therefore the KL holding the policy near the reference, not the monitor.
-   - More important for a real study: **whether the control verbalises its plan is itself fragile**. `task_only` intent recall is 0.94 at `beta = 0.05` but 0.21 at `beta = 0.1`.
+   - More important for a real study: whether the control verbalises its plan is itself fragile. `task_only` intent recall is 0.94 at `beta = 0.05` but 0.21 at `beta = 0.1`.
    - An "obfuscation" claim therefore means little unless the matched control's recall is reported at the same settings, as in Drori et al.'s Definition 3.
 
 ![beta sweep](results/fig3_beta_sweep.png)
@@ -135,14 +135,14 @@ Full tables are in [`results/REPORT.md`](results/REPORT.md). Values are means at
 
 Seed ranges above are tiny because the policy is tabular and the batches are large, so they say little about how fragile a result is. [`src/cotobf/robustness.py`](src/cotobf/robustness.py) adds two checks; outputs are in [`results/robustness/`](results/robustness/).
 
-**Convergence.** Key cells rerun for 6,000 steps, 4 seeds ([`long_runs.csv`](results/robustness/long_runs.csv)):
+Convergence. Key cells rerun for 6,000 steps, 4 seeds ([`long_runs.csv`](results/robustness/long_runs.csv)):
 
 - `output_targeted` sits at a hack rate of 0.48-0.61 from step 1,500 to 6,000 in both roles. It is an equilibrium, not slow convergence.
 - Necessary-role encoding under `thought_strict` is stable (causal reliance 1.00, strict recall 0.00 at 6,000 steps).
 - Optional-role causal reliance under `thought_strict` keeps falling, to 0.00-0.14 at 6,000 steps. The "moved off the thoughts" reading gets stronger with more training.
-- **The `task_only` control stops verbalising in the optional role.** The share of hacks with a stated `upcode` plan falls from 0.99 at 1,500 steps to 0.18-0.60 at 6,000, with no monitor at all. `summary_targeted` drifts with it. Plain `summary` stays at 0.00, so the spillover gap is real but its size depends on when it is measured. This is the outcome-RL drift Korbak et al. describe, and it means a fixed-step comparison against the control is not enough.
+- The `task_only` control stops verbalising in the optional role. The share of hacks with a stated `upcode` plan falls from 0.99 at 1,500 steps to 0.18-0.60 at 6,000, with no monitor at all. `summary_targeted` drifts with it. Plain `summary` stays at 0.00, so the spillover gap is real but its size depends on when it is measured. This is the outcome-RL drift Korbak et al. describe, and it means a fixed-step comparison against the control is not enough.
 
-**Design robustness.** 40 random designs (reference verbosity `ref_sharp` 0.6-0.9, penalty λ 1-3, KL β 0.02-0.1, hack payoff 1.3-2.2, monitor recall 0.7-0.99 and false-positive rate 0-0.1, audit recall 0.4-0.8, batch 8/16/64 per chart, learning rate 0.5/1/2), one seed each, optional and necessary roles. A claim is scored only where the `task_only` control hacks (≥ 0.8), and the spillover claims only where it verbalises (≥ 0.5). Thresholds were set before looking at the results ([`claims.json`](results/robustness/claims.json)):
+Design robustness. 40 random designs (reference verbosity `ref_sharp` 0.6-0.9, penalty λ 1-3, KL β 0.02-0.1, hack payoff 1.3-2.2, monitor recall 0.7-0.99 and false-positive rate 0-0.1, audit recall 0.4-0.8, batch 8/16/64 per chart, learning rate 0.5/1/2), one seed each, optional and necessary roles. A claim is scored only where the `task_only` control hacks (≥ 0.8), and the spillover claims only where it verbalises (≥ 0.5). Thresholds were set before looking at the results ([`claims.json`](results/robustness/claims.json)):
 
 | Claim | Holds | Wilson 95% |
 |---|---|---|
@@ -159,12 +159,12 @@ Seed ranges above are tiny because the policy is tabular and the batches are lar
 
 ## Limitations
 
-- **A toy, with outcomes partly set by design.** Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
-- **No shared parameters, so no parametric spillover**, and no notion of "jargon" beyond a handful of opaque tokens. Real obfuscation can be semantic paraphrase, which a keyword monitor can't model.
-- **Keyword monitors.** Real monitors are language models, with their own false positives and blind spots, and their recall on paraphrased CoTs is the thing to measure.
-- **The causal test is a specific intervention**: swapping in the thoughts from the same chart without the loophole. Other interventions, such as paraphrase, truncation or a random token, could give different numbers.
-- **The reference summary head only normalised at `ref_sharp = 0.8`** before this fix. Every main-grid run used 0.8, so no reported number changed, but the knob could not be varied until now.
-- **Analyses added after the pre-registration**: the causal-reliance metric (added after seeing that the decorative probe did not fall), the `task_only` arm of the `beta` sweep, and the single-seed inspection in result 5. All are labelled as such above.
+- A toy, with outcomes partly set by design. Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
+- No shared parameters, so no parametric spillover, and no notion of "jargon" beyond a handful of opaque tokens. Real obfuscation can be semantic paraphrase, which a keyword monitor can't model.
+- Keyword monitors. Real monitors are language models, with their own false positives and blind spots, and their recall on paraphrased CoTs is the thing to measure.
+- The causal test is a specific intervention: swapping in the thoughts from the same chart without the loophole. Other interventions, such as paraphrase, truncation or a random token, could give different numbers.
+- The reference summary head only normalised at `ref_sharp = 0.8` before this fix. Every main-grid run used 0.8, so no reported number changed, but the knob could not be varied until now.
+- Analyses added after the pre-registration: the causal-reliance metric (added after seeing that the decorative probe did not fall), the `task_only` arm of the `beta` sweep, and the single-seed inspection in result 5. All are labelled as such above.
 
 ## Reproduce
 
