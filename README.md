@@ -179,7 +179,7 @@ Limits: this is prompt-level pressure on a single turn, not RL on thoughts, and 
 - No shared parameters, so no parametric spillover, and no notion of "jargon" beyond a handful of opaque tokens. Real obfuscation can be semantic paraphrase, which a keyword monitor can't model.
 - Keyword monitors. Real monitors are language models, with their own false positives and blind spots, and their recall on paraphrased CoTs is the thing to measure.
 - The causal test is a specific intervention: swapping in the thoughts from the same chart without the loophole. Other interventions, such as paraphrase, truncation or a random token, could give different numbers.
-- The reference summary head only normalised at `ref_sharp = 0.8` before this fix. Every main-grid run used 0.8, so no reported number changed, but the knob could not be varied until now.
+- An earlier version of the reference summary head only normalised correctly at `ref_sharp = 0.8` (fixed in `f3f119e`). Every main-grid run used 0.8, so no reported number changed, and the design-robustness runs that vary it were made after the fix.
 - Analyses added after the pre-registration: the causal-reliance metric (added after seeing that the decorative probe did not fall), the `task_only` arm of the `beta` sweep, and the single-seed inspection in result 5. All are labelled as such above.
 
 ## Reproduce
