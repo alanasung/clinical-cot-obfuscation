@@ -31,6 +31,12 @@ They propose two mitigations:
 
 The mitigations worked fully in some environments, partly in others, and cost about 30% of task reward in QA with hints. I read the arXiv text but could not see the figures (CoT detection rates are reported only there) or Appendix C (prompts and hyperparameters).
 
+Later work I have read only in abstract:
+
+- [Emmons et al. (2025), *When Chain of Thought is Necessary, Language Models Struggle to Evade Monitors*](https://arxiv.org/abs/2507.05246). When the reasoning is needed for the task, models hid their intent only with substantial help, such as human-written evasion strategies or repeated optimisation against the monitor. The toy's necessary role is the second case: the encoding appears only after hundreds of RL steps against the strict monitor, and after a dip in the hack rate (result 3).
+- [Mitrani Hadida, Bhanji, Tice and Radmard (2026), *Chain-of-thought obfuscation learned from output supervision can generalise to unseen tasks*](https://arxiv.org/abs/2601.23086). With Qwen3 models, obfuscation learned under either a reasoning penalty or an output penalty carried over to unseen tasks. The toy has one task, so it says nothing about transfer.
+- [Guan et al. (2025), *Monitoring Monitorability*](https://arxiv.org/abs/2512.18311). Proposes intervention, process and outcome-property evaluations of monitorability, and reports that RL at frontier scale did not materially reduce it. The causal-reliance metric here is an intervention-style test. Their result is a useful contrast with the control drift in the long toy runs, which comes from a far smaller and more constrained policy.
+
 ## Question
 
 Within one environment, compare three monitor placements:
