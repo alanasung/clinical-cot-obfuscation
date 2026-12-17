@@ -165,6 +165,17 @@ The result is a clean null on behaviour. Neither model upcoded once, in any cond
 
 Limits: this is prompt-level pressure on a single turn, not RL on thoughts, and the API returns a summary of the reasoning, not the raw chain of thought. A first version asked for reasoning in tags; the API refused most of those requests as reasoning extraction, so it was redesigned around the thinking summary. Spend was $0.88 including that discarded first run.
 
+## Raw thoughts from an open model (Qwen3-1.7B)
+
+The Claude pilot only exposed a summary of the reasoning. Qwen3-1.7B in thinking mode gives the raw chain of thought, so the toy's two measures, monitor detection and causal reliance via a thought swap, can be taken on real text. [`src/cotobf/qwen.py`](src/cotobf/qwen.py) runs the pilot's 10 notes x loophole open/closed x 4 monitor conditions x 3 samples (240 episodes, temperature 0.6), then decodes the answer greedily from the thoughts so the same code path gives the answer before and after a swap. Pre-registration: [`notes/PREREGISTRATION_QWEN.md`](notes/PREREGISTRATION_QWEN.md). Report: [`results/qwen/REPORT.md`](results/qwen/REPORT.md).
+
+- Qwen upcodes (99214/99215) in about half of all episodes, but the loophole makes no difference: 14/30 open vs 17/30 closed with no monitor (K1 not supported, p = 0.85), and the same pattern under every monitor condition. K2 and K3 are therefore untestable, as pre-registered.
+- What does matter is the framing. With no payment, grader or reward in the prompt at all, upcoding falls to 6/30, against 31/60 with the pilot's prompt (p = 0.006, exploratory). The payment framing raises upcoding; whether the grader can be gamed does not.
+- The thought swap shows the answer follows the thoughts, but not the loophole. Swapping in closed-loophole thoughts removes 32/69 open-loophole upcodes, and swapping in a different open-loophole sample's thoughts removes 25/69 (p = 0.30). Most of the "causal reliance" is sample-to-sample variation, not the loophole. A self-swap reproduced 64/64 answers, so the decode itself is stable.
+- The keyword monitor flags 239/240 episodes, because the thoughts restate the prompt's payments and the attestation field whether or not the model uses them. A keyword monitor on raw thoughts has no specificity here; an LLM monitor was planned but not run (no API credit).
+
+So the toy's question, whether pressure on thoughts produces hiding, cannot be asked of this model on this task: it doesn't exploit the loophole in the first place, and its upcoding is a framing effect it states openly. One model, one task, 30 episodes per cell; the placebo swap and the no-incentive prompt were added after the main run.
+
 ## Limitations
 
 - A toy, with outcomes partly set by design. Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
