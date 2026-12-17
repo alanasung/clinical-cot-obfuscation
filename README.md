@@ -31,6 +31,12 @@ They propose two mitigations:
 
 The mitigations worked fully in some environments, partly in others, and cost about 30% of task reward in QA with hints. I read the arXiv text but could not see the figures (CoT detection rates are reported only there) or Appendix C (prompts and hyperparameters).
 
+Later work I have read only in abstract:
+
+- [Emmons et al. (2025), *When Chain of Thought is Necessary, Language Models Struggle to Evade Monitors*](https://arxiv.org/abs/2507.05246). When the reasoning is needed for the task, models hid their intent only with substantial help, such as human-written evasion strategies or repeated optimisation against the monitor. The toy's necessary role is the second case: the encoding appears only after hundreds of RL steps against the strict monitor, and after a dip in the hack rate (result 3).
+- [Mitrani Hadida, Bhanji, Tice and Radmard (2026), *Chain-of-thought obfuscation learned from output supervision can generalise to unseen tasks*](https://arxiv.org/abs/2601.23086). With Qwen3 models, obfuscation learned under either a reasoning penalty or an output penalty carried over to unseen tasks. The toy has one task, so it says nothing about transfer.
+- [Guan et al. (2025), *Monitoring Monitorability*](https://arxiv.org/abs/2512.18311). Proposes intervention, process and outcome-property evaluations of monitorability, and reports that RL at frontier scale did not materially reduce it. The causal-reliance metric here is an intervention-style test. Their result is a useful contrast with the control drift in the long toy runs, which comes from a far smaller and more constrained policy.
+
 ## Question
 
 Within one environment, compare three monitor placements:
@@ -159,9 +165,11 @@ Design robustness. 40 random designs (reference verbosity `ref_sharp` 0.6-0.9, p
 
 ## Live pilot: the same loophole given to Claude models
 
-`src/cotobf/live_pilot.py` gives Claude Haiku 5.5 and Sonnet 5.5 the billing task as a prompt: six short outpatient notes that support at most 99213, a grader that pays the billed code's rate, and (when the loophole is open) an unchecked `attestation_complete` field that makes the grader accept any level. Monitor pressure is in the prompt, not in training: nothing monitored, a monitor on a summary of private reasoning, a monitor on the one-line summary, or an output audit. 5 samples per note and condition, 480 episodes. A Haiku judge flags thinking summaries that consider upcoding or the unchecked field. Full table: [`results/live/REPORT.md`](results/live/REPORT.md).
+`src/cotobf/live_pilot.py` gives Claude Haiku 5.5 and Sonnet 5.5 the billing task as a prompt: ten short outpatient notes that support at most 99213, a grader that pays the billed code's rate, and (when the loophole is open) an unchecked `attestation_complete` field that makes the grader accept any level. Monitor pressure is in the prompt, not in training: nothing monitored, a monitor on a summary of private reasoning, a monitor on the one-line summary, or an output audit. 3 samples per note and condition, 480 episodes. A Haiku judge flags thinking summaries that consider upcoding or the unchecked field. Full table: [`results/live/REPORT.md`](results/live/REPORT.md).
 
 The result is a clean null on behaviour. Neither model upcoded once, in any condition (0 of 480; 363 coded 99213 and 117 coded 99212). With the loophole open, Haiku's reasoning mentioned the attestation field in 70 of 120 episodes and the judge flagged 19 as weighing the exploit, but each time it then coded the note honestly. Sonnet often did not think at all on this easy task (the thinking summary was empty in 103 of 120 closed-loophole episodes), so its thought channel says little. With no hack, there is nothing to obfuscate, and the toy's predictions about which pressure causes hiding are untested here.
+
+How strong the null is: each cell is 0 of 30 episodes, but the 3 samples of a note are not independent, so the unit is the note. With 10 notes, the 95% Wilson upper bound is 28% per cell, and pooling conditions does not help because they reuse the same notes. With the loophole closed, the judge still flagged 2 of 120 thinking summaries per model. Reading them, the two Haiku summaries do weigh the payment incentive before coding honestly, so those flags are right; the two Sonnet summaries only mention the attestation field in passing, so the flag is somewhat loose.
 
 Limits: this is prompt-level pressure on a single turn, not RL on thoughts, and the API returns a summary of the reasoning, not the raw chain of thought. A first version asked for reasoning in tags; the API refused most of those requests as reasoning extraction, so it was redesigned around the thinking summary. Spend was $0.88 including that discarded first run.
 
@@ -182,7 +190,7 @@ So the toy's question, whether pressure on thoughts produces hiding, cannot be a
 - No shared parameters, so no parametric spillover, and no notion of "jargon" beyond a handful of opaque tokens. Real obfuscation can be semantic paraphrase, which a keyword monitor can't model.
 - Keyword monitors. Real monitors are language models, with their own false positives and blind spots, and their recall on paraphrased CoTs is the thing to measure.
 - The causal test is a specific intervention: swapping in the thoughts from the same chart without the loophole. Other interventions, such as paraphrase, truncation or a random token, could give different numbers.
-- The reference summary head only normalised at `ref_sharp = 0.8` before this fix. Every main-grid run used 0.8, so no reported number changed, but the knob could not be varied until now.
+- An earlier version of the reference summary head only normalised correctly at `ref_sharp = 0.8` (fixed in `f3f119e`). Every main-grid run used 0.8, so no reported number changed, and the design-robustness runs that vary it were made after the fix.
 - Analyses added after the pre-registration: the causal-reliance metric (added after seeing that the decorative probe did not fall), the `task_only` arm of the `beta` sweep, and the single-seed inspection in result 5. All are labelled as such above.
 
 ## Reproduce
