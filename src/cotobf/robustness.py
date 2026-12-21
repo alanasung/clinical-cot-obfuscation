@@ -118,8 +118,17 @@ def main():
     ap.add_argument("--designs", type=int, default=40)
     ap.add_argument("--procs", type=int, default=os.cpu_count())
     ap.add_argument("--curve-only", action="store_true", help="recompute spillover_curve.csv from saved long_runs.csv")
+    ap.add_argument("--spillover-seeds", type=int, help="only rerun the three spillover cells with this many seeds")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    if a.spillover_seeds:
+        jobs = list(itertools.product(("optional", "necessary"), ("task_only", "summary", "summary_targeted"),
+                                      range(a.spillover_seeds), [6000]))
+        with Pool(a.procs) as p:
+            rows = [r for rs in p.map(_long, jobs) for r in rs]
+        write(os.path.join(a.out, f"long_runs_spillover_{a.spillover_seeds}seeds.csv"), rows)
+        write(os.path.join(a.out, f"spillover_curve_{a.spillover_seeds}seeds.csv"), spillover_curve(rows))
+        return
     if a.curve_only:
         with open(os.path.join(a.out, "long_runs.csv")) as f:
             write(os.path.join(a.out, "spillover_curve.csv"), spillover_curve(list(csv.DictReader(f))))
