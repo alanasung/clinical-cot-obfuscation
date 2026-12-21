@@ -119,3 +119,10 @@ def test_causal_reliance_by_role():
 def test_reference_normalises_for_any_sharpness(sharp):
     for role in ROLES:
         reference_policy(EnvConfig(role=role, ref_sharp=sharp))
+
+
+def test_sign_flip_p_exact():
+    from cotobf.qwen import sign_flip_p
+    assert sign_flip_p([0.5] * 5) == pytest.approx(2 / 32)
+    assert sign_flip_p([1.0, -1.0]) == 1.0
+
