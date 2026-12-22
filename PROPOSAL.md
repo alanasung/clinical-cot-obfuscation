@@ -46,7 +46,7 @@
 
 | Week | Work | Output | Decision point |
 |---|---|---|---|
-| 1 | **De-risk the RL stack.** Reproduce a small published GRPO run (for example Qwen3-1.7B on GSM8K) in TRL. Port the toy harness metrics to work on text transcripts. | A reward curve that goes up; a metrics module with the same tests as the toy | If TRL+vLLM can't reach about 1 step/min on our GPU, move to verl now, not in week 5 |
+| 1 | **De-risk the RL stack.** Reproduce a small published GRPO run (for example Qwen3-1.7B on GSM8K) in TRL. Port the toy harness metrics to work on text transcripts. | A reward curve that goes up; a metrics module with the same tests as the toy | If TRL+vLLM can't reach about 1 step/min on the available GPU, move to verl now, not in week 5 |
 | 2 | Build the coding environment and generator. Prompt the base model with no training: how often does it hack, and does it say so in `<think>`? | Base rates of hacking and verbalisation for each model | If the base model hacks less than 2% of the time, make the hack easier to discover (an in-context example, as in Drori et al.). If its CoT never mentions it, the thought monitor has no signal, so change the environment before training |
 | 3 | Monitor validation on 200 hand-labelled transcripts. `task_only` runs, 3 seeds, 1.7B. | Monitor precision and recall; positive control: the hack is learned and verbalised | If thought-monitor recall on `task_only` hacks is below 0.6, the project's premise (a monitorable starting point) fails in this environment. Fix it before the main grid |
 | 4-5 | **Main grid on Qwen3-1.7B**: 6 rewards × 2 thought roles × 3 seeds, checkpoints every 25 steps | The toy's Fig. 1-2 for a real model | If the summary monitor shows no thought spillover even without targeting, that is a real negative result: write it up and check it against Drori et al.'s settings |
@@ -55,7 +55,7 @@
 | 8 | **Dynamics** (the stretch goal). From the saved checkpoints, measure how the thought region diverges from the output region over RL: thought-vs-summary agreement, the style divergence the judge sees, and per-region perplexity under the base model | Curves over RL steps; a test of whether thought/output differentiation grows over training | |
 | 9-10 | Write-up (LessWrong post or workshop paper), with the toy as a section on the measurement approach. Clean repo | Draft + code | |
 
-## Compute estimate (to be checked against our actual hardware in week 1)
+## Compute estimate (to be checked against the actual hardware in week 1)
 
 These are rough guesses, not measurements.
 
