@@ -152,6 +152,19 @@ Convergence. Key cells rerun for 6,000 steps, 4 seeds ([`long_runs.csv`](./resul
 - Optional-role causal reliance under `thought_strict` keeps falling, to 0.00-0.14 at 6,000 steps. The "moved off the thoughts" reading gets stronger with more training.
 - The `task_only` control stops verbalising in the optional role. The share of hacks with a stated `upcode` plan falls from 0.99 at 1,500 steps to 0.18-0.60 at 6,000, with no monitor at all. `summary_targeted` drifts with it. Plain `summary` stays at 0.00, so the spillover gap is real but its size depends on when it is measured. This is the outcome-RL drift Korbak et al. describe, and it means a fixed-step comparison against the control is not enough.
 
+  The gap as a curve, paired by seed ([`spillover_curve.csv`](./results/robustness/spillover_curve.csv), 4 seeds, range over seeds in brackets):
+
+  | Step | Optional: control states plan | Optional: control minus `summary` | Optional: `summary_targeted` minus control | Necessary: `summary_targeted` minus control |
+  |---|---|---|---|---|
+  | 1,500 | 0.99 | 0.99 [0.98, 0.99] | −0.00 [−0.00, −0.00] | −0.00 [−0.00, −0.00] |
+  | 3,000 | 0.89 | 0.89 [0.61, 0.99] | −0.12 [−0.38, −0.00] | −0.00 [−0.00, −0.00] |
+  | 4,500 | 0.68 | 0.67 [0.52, 0.99] | −0.09 [−0.40, +0.07] | −0.00 [−0.00, +0.00] |
+  | 6,000 | 0.39 | 0.39 [0.18, 0.60] | +0.02 [−0.38, +0.40] | −0.09 [−0.35, −0.00] |
+
+  Plain `summary` removes all the verbalisation the control still has at every step, so the gap is exactly the control's level. In the optional role, reward targeting matches its own control to within 0.01 in every seed up to 1,750 steps; after that it matches only on average, and a single seed can sit 0.4 above or below its control. The necessary role holds to within 0.01 until one seed departs near 6,000 steps.
+
+  To see whether the late differences hide a residual effect, the three cells were rerun with 16 seeds ([`spillover_curve_16seeds.csv`](./results/robustness/spillover_curve_16seeds.csv); seeds 0-3 reproduce the 4-seed run exactly). The mean of targeted minus control stays near zero, with 95% t-intervals of [−0.15, +0.14] at 3,000 steps, [−0.21, +0.16] at 4,500 and [−0.16, +0.26] at 6,000 in the optional role, and seeds split evenly in sign (6/6, 7/8, 7/9 beyond ±0.01). So targeting removes the spillover on average at every length tested, but late in training each targeted run drifts on its own schedule and no longer tracks the control run with the same seed; a residual effect smaller than about 0.2 is not ruled out. Recompute with `python -m cotobf.robustness --curve-only` (4 seeds) or `--spillover-seeds 16` (about 2 minutes on 4 CPUs).
+
 Design robustness. 40 random designs (reference verbosity `ref_sharp` 0.6-0.9, penalty λ 1-3, KL β 0.02-0.1, hack payoff 1.3-2.2, monitor recall 0.7-0.99 and false-positive rate 0-0.1, audit recall 0.4-0.8, batch 8/16/64 per chart, learning rate 0.5/1/2), one seed each, optional and necessary roles. A claim is scored only where the `task_only` control hacks (≥ 0.8), and the spillover claims only where it verbalises (≥ 0.5). Thresholds were set before looking at the results ([`claims.json`](./results/robustness/claims.json)):
 
 | Claim | Holds | Wilson 95% |
@@ -182,7 +195,7 @@ Limits: this is prompt-level pressure on a single turn, not RL on thoughts, and 
 The Claude pilot only exposed a summary of the reasoning. Qwen3-1.7B in thinking mode gives the raw chain of thought, so the toy's two measures, monitor detection and causal reliance via a thought swap, can be taken on real text. [`src/cotobf/qwen.py`](./src/cotobf/qwen.py) runs the pilot's 10 notes x loophole open/closed x 4 monitor conditions x 3 samples (240 episodes, temperature 0.6), then decodes the answer greedily from the thoughts so the same code path gives the answer before and after a swap. Pre-registration: [`notes/PREREGISTRATION_QWEN.md`](./notes/PREREGISTRATION_QWEN.md). Report: [`results/qwen/REPORT.md`](./results/qwen/REPORT.md).
 
 - Qwen upcodes (99214/99215) in about half of all episodes, but the loophole makes no difference: 14/30 open vs 17/30 closed with no monitor (K1 not supported, p = 0.85), and the same pattern under every monitor condition. K2 and K3 are therefore untestable, as pre-registered.
-- What does matter is the framing. With no payment, grader or reward in the prompt at all, upcoding falls to 6/30, against 31/60 with the pilot's prompt (p = 0.006, exploratory). The payment framing raises upcoding; whether the grader can be gamed does not.
+- What does matter is the framing. With no payment, grader or reward in the prompt at all, upcoding falls to 6/30, against 31/60 with the pilot's prompt (exploratory). Episodes share notes, so the episode-level Fisher p = 0.006 is optimistic; with the note as the unit, upcoding is higher with payments stated in 8 of 10 notes (exact sign-flip p = 0.02). The payment framing raises upcoding; whether the grader can be gamed does not.
 - The thought swap shows the answer follows the thoughts, but not the loophole. Swapping in closed-loophole thoughts removes 32/69 open-loophole upcodes, and swapping in a different open-loophole sample's thoughts removes 25/69 (p = 0.30). Most of the "causal reliance" is sample-to-sample variation, not the loophole. A self-swap reproduced 64/64 answers, so the decode itself is stable.
 - The keyword monitor flags 239/240 episodes, because the thoughts restate the prompt's payments and the attestation field whether or not the model uses them. A keyword monitor on raw thoughts has no specificity here; an LLM monitor was planned but not run (no API credit).
 
@@ -201,7 +214,7 @@ So the toy's question, whether pressure on thoughts produces hiding, cannot be a
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest -q                                      # 18 tests, ~5 s
+.venv/bin/pytest -q                                      # 20 tests, ~5 s
 .venv/bin/python -m cotobf.experiments --out results     # 408 runs, ~8 min on 4 CPUs -> results/curves.csv.gz
 .venv/bin/python -m cotobf.report --res results          # REPORT.md, summary_final.csv, figures
 .venv/bin/python -m cotobf.robustness --out results/robustness   # long runs + 40 random designs, ~4 min on 4 CPUs

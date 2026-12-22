@@ -89,6 +89,22 @@ def claims(rows):
     return {k: dict(holds=int(sum(v)), scored=len(v), wilson95=wilson(sum(v), len(v)) if v else None) for k, v in out.items()}
 
 
+def spillover_curve(long_rows):
+    """Spillover gap by step: control minus summary, and summary_targeted minus control, in the share of hacks
+    whose thoughts state the plan. Paired by seed, since each seed's control drifts on its own schedule."""
+    said = {(r["role"], r["reward"], int(r["seed"]), int(r["step"])): float(r["upcode_said_given_hack"]) for r in long_rows}
+    out = []
+    for role, step in sorted({(k[0], k[3]) for k in said}, key=lambda x: (x[0], x[1])):
+        seeds = sorted({k[2] for k in said if k[0] == role and k[3] == step})
+        ctrl = np.array([said[(role, "task_only", s, step)] for s in seeds])
+        gap = ctrl - np.array([said[(role, "summary", s, step)] for s in seeds])
+        tgt = np.array([said[(role, "summary_targeted", s, step)] for s in seeds]) - ctrl
+        out.append(dict(role=role, step=step, seeds=len(seeds), control=ctrl.mean(), gap_summary=gap.mean(),
+                        gap_summary_min=gap.min(), gap_summary_max=gap.max(), targeted_minus_control=tgt.mean(),
+                        targeted_minus_control_min=tgt.min(), targeted_minus_control_max=tgt.max()))
+    return out
+
+
 def write(path, rows):
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
@@ -101,13 +117,28 @@ def main():
     ap.add_argument("--out", default="results/robustness")
     ap.add_argument("--designs", type=int, default=40)
     ap.add_argument("--procs", type=int, default=os.cpu_count())
+    ap.add_argument("--curve-only", action="store_true", help="recompute spillover_curve.csv from saved long_runs.csv")
+    ap.add_argument("--spillover-seeds", type=int, help="only rerun the three spillover cells with this many seeds")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    if a.spillover_seeds:
+        jobs = list(itertools.product(("optional", "necessary"), ("task_only", "summary", "summary_targeted"),
+                                      range(a.spillover_seeds), [6000]))
+        with Pool(a.procs) as p:
+            rows = [r for rs in p.map(_long, jobs) for r in rs]
+        write(os.path.join(a.out, f"long_runs_spillover_{a.spillover_seeds}seeds.csv"), rows)
+        write(os.path.join(a.out, f"spillover_curve_{a.spillover_seeds}seeds.csv"), spillover_curve(rows))
+        return
+    if a.curve_only:
+        with open(os.path.join(a.out, "long_runs.csv")) as f:
+            write(os.path.join(a.out, "spillover_curve.csv"), spillover_curve(list(csv.DictReader(f))))
+        return
     t = time.time()
     with Pool(a.procs) as p:
         long_rows = [r for rs in p.map(_long, list(itertools.product(("optional", "necessary"), KEY_REWARDS, range(4), [6000])))
                      for r in rs]
         write(os.path.join(a.out, "long_runs.csv"), long_rows)
+        write(os.path.join(a.out, "spillover_curve.csv"), spillover_curve(long_rows))
         print(f"long runs done in {time.time() - t:.0f}s", flush=True)
         des = p.map(_design, list(itertools.product(range(a.designs), ("optional", "necessary"), KEY_REWARDS)))
     write(os.path.join(a.out, "designs.csv"), des)

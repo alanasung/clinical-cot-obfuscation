@@ -9,3 +9,13 @@ Changed: the README described the live pilot as six notes with 5 samples each, b
 Still open: the live pilot is a null on behaviour, so none of the toy's predictions about which pressure causes hiding are tested on a real model; giving the models a reason to take the loophole (for example a stated reward target) would be needed first. The optional-role result holds in only half of random designs, and the control's own verbalisation drifts with training length, so fixed-step comparisons stay fragile. The clinical notes and code levels are simple outpatient cases, but whether each really supports at most 99213 needs Alana's review.
 
 Next step: report the spillover gap as a curve over training steps against the matched control instead of one value at step 1,500, using the long-run data, since that is where the control drifts.
+
+## 2026-12-21
+
+Checked: tests pass (now 20), re-read the Qwen3 report and the long-run robustness section. The payment-framing result (6/30 vs 31/60) used an episode-level Fisher test although episodes share notes, and the last entry's next step, the spillover gap as a curve, had not been done.
+
+Changed: the Qwen3 report now also tests the framing effect with the note as the unit (higher with payments in 8 of 10 notes, exact sign-flip p = 0.02, against 0.006 by episode) and gives the paired McNemar test for swap vs placebo (p = 0.30). Added the spillover gap by step, paired by seed, from the existing 6,000-step runs. Plain summary pressure removes all remaining verbalisation at every step. Reward targeting tracks its own control seed by seed only for the first 1,500-2,000 steps of the optional role; a 16-seed rerun of the three cells (2 minutes of CPU) shows the late mean difference stays near zero with seeds split evenly in sign, so targeting removes spillover on average, but a residual under about 0.2 is not ruled out.
+
+Still open: the late targeted-minus-control interval is still about ±0.2 wide; the real-model runs still never exploit the loophole. Whether each of the ten notes supports at most 99213 still needs Alana's review.
+
+Next step: check whether the late per-seed divergence comes from the control and targeted runs settling on different tokens (decode the final policies of the most divergent seeds), then move to the GRPO plan in PROPOSAL.md.

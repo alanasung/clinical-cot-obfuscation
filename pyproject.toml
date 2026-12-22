@@ -7,7 +7,7 @@ name = "cotobf"
 version = "0.1.0"
 description = "Toy pilot: which monitor-based training pressures cause chain-of-thought obfuscation?"
 requires-python = ">=3.10"
-dependencies = ["numpy", "matplotlib"]
+dependencies = ["numpy", "scipy", "matplotlib"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

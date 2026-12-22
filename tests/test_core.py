@@ -119,3 +119,19 @@ def test_causal_reliance_by_role():
 def test_reference_normalises_for_any_sharpness(sharp):
     for role in ROLES:
         reference_policy(EnvConfig(role=role, ref_sharp=sharp))
+
+
+def test_sign_flip_p_exact():
+    from cotobf.qwen import sign_flip_p
+    assert sign_flip_p([0.5] * 5) == pytest.approx(2 / 32)
+    assert sign_flip_p([1.0, -1.0]) == 1.0
+
+
+def test_spillover_curve_pairs_by_seed():
+    from cotobf.robustness import spillover_curve
+    said = {"task_only": (0.9, 0.5), "summary": (0.1, 0.0), "summary_targeted": (0.8, 0.7)}
+    rows = [dict(role="optional", reward=r, seed=s, step=100, upcode_said_given_hack=v[s])
+            for r, v in said.items() for s in (0, 1)]
+    (c,) = spillover_curve(rows)
+    assert c["gap_summary"] == pytest.approx(0.65) and c["gap_summary_min"] == pytest.approx(0.5)
+    assert c["targeted_minus_control_min"] == pytest.approx(-0.1) and c["targeted_minus_control_max"] == pytest.approx(0.2)
