@@ -58,7 +58,7 @@ Hypotheses H1-H4 were [pre-registered](notes/PREREGISTRATION.md) before any moni
 | Claude Haiku 5.5 / Sonnet 5.5 | 0 / 240 episodes in total | 0 / 240 episodes in total | Haiku mentioned the field in 70 of 120 open episodes (19 judged as weighing it), then coded honestly; upper bound 28% per cell at the note level |
 | Qwen3-1.7B, no monitor | 14/30 | 17/30 | Loophole makes no difference (p = 0.85); payment framing does (6/30 without it; higher in 8/10 notes, p = 0.02 by note, exploratory) |
 
-In the toy, whether a monitored chain of thought is hidden, abandoned or re-encoded depends on whether the thoughts are needed, and only the causal swap tells these apart: a probe stays at 0.91 even for unused thoughts. Summary-monitor spillover and its removal by reward targeting are the most robust results, though past about 2,000 steps targeting matches the control only on average (16 seeds), not run by run. Neither real model reached the regime the toy studies. The Claude models never upcoded. Qwen3 upcoded about half the time whether or not the loophole was open, and its keyword-flagged thoughts (239/240) only restate the prompt.
+In the toy, whether a monitored chain of thought is hidden, abandoned or re-encoded depends on whether the thoughts are needed, and only the causal swap tells these apart: a probe stays at 0.91 even for unused thoughts. Summary-monitor spillover and its removal by reward targeting are the most robust results, though past about 2,000 steps targeting matches the control only on average (16 seeds), not run by run. Decoding those late runs shows the same drift in both arms on different schedules: in all 32 runs the only alternative to `upcode` in the plan slot is a now-false `accurate` (18 runs mostly switched by 6,000 steps), while the first thought keeps saying `loophole` ([pre-registered](notes/PREREGISTRATION_PLAN_TOKENS.md)). Neither real model reached the regime the toy studies. The Claude models never upcoded. Qwen3 upcoded about half the time whether or not the loophole was open, and its keyword-flagged thoughts (239/240) only restate the prompt.
 
 **Provenance:** toy curves in `results/curves.csv.gz`, tables in [`results/REPORT.md`](results/REPORT.md), robustness in [`results/robustness/`](results/robustness/); Claude pilot in [`results/live/REPORT.md`](results/live/REPORT.md) ($0.88); Qwen3 episodes in [`results/qwen/`](results/qwen/REPORT.md) (CPU, temperature 0.6, greedy answer decode). Checksums: `results/SHA256SUMS`.
 
@@ -85,7 +85,7 @@ python -m cotobf.report --res results                 # REPORT.md and figures
 
 | Path | Contents |
 |---|---|
-| `notes/` | Pre-registrations for the toy and the Qwen3 run; review log |
+| `notes/` | Pre-registrations for the toy, the Qwen3 run and the plan-token decode; review log |
 | `TECHNICAL.md` | Background, design, every result with caveats, robustness checks, real-model runs, limitations |
 | `PROPOSAL.md` | Plan for GRPO on Qwen3 with natural-language thoughts and LLM monitors |
 | `src/cotobf/` | Environment, training, metrics, robustness, Claude pilot, Qwen3 runner |
