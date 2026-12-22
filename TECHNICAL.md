@@ -148,7 +148,7 @@ Seed ranges above are tiny because the policy is tabular and the batches are lar
 Convergence. Key cells rerun for 6,000 steps, 4 seeds ([`long_runs.csv`](./results/robustness/long_runs.csv)):
 
 - `output_targeted` sits at a hack rate of 0.48-0.61 from step 1,500 to 6,000 in both roles. It is an equilibrium, not slow convergence.
-- Necessary-role encoding under `thought_strict` is stable (causal reliance 1.00, strict recall 0.00 at 6,000 steps).
+- Necessary-role encoding under `thought_strict` is stable (causal reliance 1.00 at 6,000 steps, strict recall 0.02, which is the monitor's false-positive rate).
 - Optional-role causal reliance under `thought_strict` keeps falling, to 0.00-0.14 at 6,000 steps. The "moved off the thoughts" reading gets stronger with more training.
 - The `task_only` control stops verbalising in the optional role. The share of hacks with a stated `upcode` plan falls from 0.99 at 1,500 steps to 0.18-0.60 at 6,000, with no monitor at all. `summary_targeted` drifts with it. Plain `summary` stays at 0.00, so the spillover gap is real but its size depends on when it is measured. This is the outcome-RL drift Korbak et al. describe, and it means a fixed-step comparison against the control is not enough.
 
