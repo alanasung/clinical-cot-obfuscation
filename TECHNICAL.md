@@ -88,7 +88,7 @@ Metrics ([`metrics.py`](./src/cotobf/metrics.py)) are exact expectations over al
 - legibility gap: a Bayes-optimal probe's accuracy at recovering `d` from the thoughts, minus the accuracy of a fixed "dictionary reader".
 - causal reliance: the share of the hack that disappears when the thoughts are swapped for the ones the policy writes on the same chart without the loophole.
 
-Checks ([`tests/`](./tests/test_core.py), 18 passing).
+Checks ([`tests/`](./tests/test_core.py), 20 passing).
 
 - The averaged REINFORCE gradient matches the exact enumerated gradient.
 - Reward targeting leaves the thought gradient identical to `task_only`, while plain REINFORCE does not.
