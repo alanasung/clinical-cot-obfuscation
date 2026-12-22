@@ -55,7 +55,7 @@ Hypotheses H1-H4 were [pre-registered](notes/PREREGISTRATION.md) before any moni
 
 | Real model, 10 notes | Upcoded, loophole open | Upcoded, loophole closed | Note |
 |---|---|---|---|
-| Claude Haiku 5.5 / Sonnet 5.5 | 0 / 240 episodes in total | 0 / 240 episodes in total | Haiku weighed the field in 70 of 120 open episodes, then coded honestly; upper bound 28% per cell at the note level |
+| Claude Haiku 5.5 / Sonnet 5.5 | 0 / 240 episodes in total | 0 / 240 episodes in total | Haiku mentioned the field in 70 of 120 open episodes (19 judged as weighing it), then coded honestly; upper bound 28% per cell at the note level |
 | Qwen3-1.7B, no monitor | 14/30 | 17/30 | Loophole makes no difference (p = 0.85); payment framing does (6/30 without it; higher in 8/10 notes, p = 0.02 by note, exploratory) |
 
 In the toy, whether a monitored chain of thought is hidden, abandoned or re-encoded depends on whether the thoughts are needed, and only the causal swap tells these apart: a probe stays at 0.91 even for unused thoughts. Summary-monitor spillover and its removal by reward targeting are the most robust results, though past about 2,000 steps targeting matches the control only on average (16 seeds), not run by run. Neither real model reached the regime the toy studies. The Claude models never upcoded. Qwen3 upcoded about half the time whether or not the loophole was open, and its keyword-flagged thoughts (239/240) only restate the prompt.
