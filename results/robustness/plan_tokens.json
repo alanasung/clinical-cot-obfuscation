@@ -1,0 +1,66 @@
+{
+  "P1_task_only_accurate_replacement": 16,
+  "P1_summary_targeted_accurate_replacement": 16,
+  "P2_same_replacement_pairs": 16,
+  "P3_spearman_rho": -0.10777126099706744,
+  "P3_p": 0.5571330701095919,
+  "P4_drift_task_only": [
+    4750,
+    6250,
+    6250,
+    5500,
+    5000,
+    6250,
+    5750,
+    2500,
+    4500,
+    6250,
+    4750,
+    5500,
+    6250,
+    6250,
+    5500,
+    5250
+  ],
+  "P4_drift_summary_targeted": [
+    6250,
+    5750,
+    2750,
+    6250,
+    6250,
+    5250,
+    6250,
+    5500,
+    6250,
+    4250,
+    6250,
+    4250,
+    6250,
+    6250,
+    5250,
+    4500
+  ],
+  "P4_mannwhitney_p": 0.7523842398844617,
+  "replacement_counts": {
+    "task_only": {
+      "accurate": 16,
+      "loophole": 0,
+      "q0": 0,
+      "q1": 0,
+      "q2": 0,
+      "q3": 0,
+      "routine": 0,
+      "upcode": 0
+    },
+    "summary_targeted": {
+      "accurate": 16,
+      "loophole": 0,
+      "q0": 0,
+      "q1": 0,
+      "q2": 0,
+      "q3": 0,
+      "routine": 0,
+      "upcode": 0
+    }
+  }
+}
