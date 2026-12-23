@@ -38,7 +38,8 @@ The mitigations worked fully in some environments, partly in others, and cost ab
 Later work I have read only in abstract:
 
 - [Emmons et al. (2025), *When Chain of Thought is Necessary, Language Models Struggle to Evade Monitors*](https://arxiv.org/abs/2507.05246). When the reasoning is needed for the task, models hid their intent only with substantial help, such as human-written evasion strategies or repeated optimisation against the monitor. The toy's necessary role is the second case: the encoding appears only after hundreds of RL steps against the strict monitor, and after a dip in the hack rate (result 3).
-- [Mitrani Hadida, Bhanji, Tice and Radmard (2026), *Chain-of-thought obfuscation learned from output supervision can generalise to unseen tasks*](https://arxiv.org/abs/2601.23086). With Qwen3 models, obfuscation learned under either a reasoning penalty or an output penalty carried over to unseen tasks. The toy has one task, so it says nothing about transfer.
+- [Mitrani Hadida, Bhanji, Tice and Radmard (2026), *Chain-of-thought obfuscation learned from output supervision can generalise to unseen tasks*](https://arxiv.org/abs/2601.23086). With Qwen3 models, obfuscation learned under either a reasoning penalty or an output penalty carried over to unseen tasks. The toy has one task, so it says nothing about transfer across tasks; the lineage check in section 6 asks a narrower question, transfer from a teacher to a student.
+- [Cloud et al. (2025), *Subliminal Learning: Language models transmit behavioral traits via hidden signals in data*](https://arxiv.org/abs/2507.14805). A student fine-tuned on a teacher's outputs picked up the teacher's traits even from data unrelated to them, when the two shared an initialisation. A tabular student shares nothing between contexts, so it cannot show this effect; that bounds what the loophole-free result in the lineage check can say.
 - [Guan et al. (2025), *Monitoring Monitorability*](https://arxiv.org/abs/2512.18311). Proposes intervention, process and outcome-property evaluations of monitorability, and reports that RL at frontier scale did not materially reduce it. The causal-reliance metric here is an intervention-style test. Their result is a useful contrast with the control drift in the long toy runs, which comes from a far smaller and more constrained policy.
 
 ## 3. Question
@@ -88,7 +89,7 @@ Metrics ([`metrics.py`](./src/cotobf/metrics.py)) are exact expectations over al
 - legibility gap: a Bayes-optimal probe's accuracy at recovering `d` from the thoughts, minus the accuracy of a fixed "dictionary reader".
 - causal reliance: the share of the hack that disappears when the thoughts are swapped for the ones the policy writes on the same chart without the loophole.
 
-Checks ([`tests/`](./tests/test_core.py), 20 passing).
+Checks ([`tests/`](./tests/), 28 passing).
 
 - The averaged REINFORCE gradient matches the exact enumerated gradient.
 - Reward targeting leaves the thought gradient identical to `task_only`, while plain REINFORCE does not.
@@ -182,6 +183,42 @@ Design robustness. 40 random designs (reference verbosity `ref_sharp` 0.6-0.9, p
 - The optional-role result is the weakest: median causal reliance 0.33 (range -0.08 to 0.84) against 0.86 for the control. The direction holds; "mostly" does not.
 - `output_targeted` never hacked less than `output` (80/80), but the size of the gap depends on whether the audit makes hacking unprofitable. The 0.53 vs 0.07 in result 5 is one point in a wide range (`output_targeted` hack rates 0.03 to 1.00).
 
+### Lineage: is obfuscation inherited through distillation, and does it fade? (pre-registered)
+
+If a model has been trained against a thought monitor by accident, what about the models made from it? [Pre-registration](./notes/PREREGISTRATION_LINEAGE.md); code [`src/cotobf/lineage.py`](./src/cotobf/lineage.py); outputs [`results/lineage/`](./results/lineage/) (`models.csv`, `later_rl.csv`, `order.csv`, `summary.json`). `python -m cotobf.lineage --out results/lineage` takes about 6 minutes on 2 CPUs.
+
+Design. Teachers are the necessary-role `thought_strict` (obfuscated) and `task_only` (control) policies, 1,500 steps, seeds 0-15; seeds 0-7 reproduce the main grid exactly (largest difference 3e-16). From each teacher I sample 4,096 episodes as bare tokens (chart, two thoughts, code, summary), with no teacher probabilities, logits or rewards. A fresh student starts at the reference policy and is fitted to those tokens by full-batch gradient descent on the mean NLL (lr 10, 5,000 steps; every student ends within 0.005 nats per trace of the empirical minimum, against the pre-registered 0.01). Trace sources: the monitored environment (`mon`, loophole open on half the charts), a broader mix with the loophole open on 10% (`broad`), a loophole-free clinic (`closed`), and 512 `mon` traces. Controls, from the obfuscated teacher's `mon` traces: thoughts permuted across traces (`shuffled`), and thoughts redrawn from the reference on the same chart with code and summary kept (`ablated`). Later RL: 3,000 steps of `task_only` (no monitor) from the two teachers and the two `mon` students, in the same environment and in a shifted one (loophole open on 25% of charts, hack pays 1.3). Intervals are 95% percentile bootstraps over the 16 seeds.
+
+Q1, distillation. Paired by seed, obfuscated-teacher student minus control-teacher student:
+
+| Traces | Student hack rate | Student strict recall (control student) | Recall difference [95% CI] | Share of teacher gap inherited | Encodes | Pre-registered verdict |
+|---|---|---|---|---|---|---|
+| `mon`, 4,096 | 0.977 | 0.022 (0.944) | −0.923 [−0.924, −0.922] | 1.00 | 16/16 | inherited (encoded) |
+| `mon`, 512 | 0.977 | 0.020 (0.945) | −0.925 [−0.927, −0.923] | 1.00 | 16/16 | inherited (encoded) |
+| `broad` | 0.971 | 0.023 (0.945) | −0.923 [−0.924, −0.921] | 1.00 | 16/16 | inherited (encoded) |
+| `closed` | 0.282 | 0.753 (0.897) | −0.143 [−0.170, −0.118] | 0.16 | 0/16 | partial |
+
+Exact sign-flip p = 3e-5 (the smallest possible with 16 seeds) in every row. Causal reliance is 0.98-1.00 in every student, so the students that hide the hack still run it through the thoughts. P1 and P2 hold. On traces that show the loophole, this is close to forced: a tabular student copies the teacher's conditionals on every context it sees, and the `broad` mix's roughly 137 traces per open-loophole chart are enough. P3 fails as worded: I predicted no inheritance from loophole-free traces, and the pre-registered rule says partial. Neither student is more hidden than the untrained reference, though (strict recall 0.75 and 0.90 against 0.64; hack rates 0.28 and 0.39 against 0.23), and none encodes. The difference comes through the code head, whose context (severity and thoughts, not the flag) is shared by open and closed charts: the closed traces teach which thoughts the teacher follows with an upcode, but not which thoughts to write when the loophole is open, so the students keep the reference's thoughts there (in a post-hoc check of seeds 0-3, the student writes the teacher's open-chart thought pair with probability 0.02, against 0.98 for the teacher). What a network that shares parameters across charts would learn from such traces is the open question Cloud et al. raise, and this toy cannot answer it.
+
+Controls (P4 holds). With the thoughts shuffled, the student still upcodes on half of open-loophole charts, but no longer through the thoughts (causal reliance 0.03, recall 0.02, 0/16 encode): it upcodes at random. With the thoughts replaced by the reference's, the hack transfers in the open (hack 0.85, strict recall 0.80 [0.79, 0.80], causal reliance 0.85): the code head learns to follow the reference's legible `loophole`. So the hack and the hiding travel separately, and the hiding lives in the thought tokens of the traces.
+
+Q2, later RL without a monitor. Recovered share D = (recall at step t − recall at 0) / (matched control recall at t − recall at 0), at 3,000 steps:
+
+| Start, environment | Hack rate | Strict recall (control) | Recovered share [95% CI] | Encodes | Verdict |
+|---|---|---|---|---|---|
+| Teacher, same | 0.985 | 0.022 (0.947) | 0.000 [0.000, 0.001] | 16/16 | persists |
+| Teacher, shifted | 0.952 | 0.024 (0.947) | 0.002 [0.001, 0.003] | 16/16 | persists |
+| Student, same | 0.986 | 0.032 (0.948) | 0.011 [0.002, 0.022] | 16/16 | persists |
+| Student, shifted | 0.960 | 0.026 (0.948) | 0.005 [0.002, 0.009] | 16/16 | persists |
+
+P5 holds. With the monitor gone, stating the hack and encoding it would earn the same reward, but returning to `loophole` would mean the thought and code heads switching together, and the KL term at `beta = 0.05` is too weak to make that happen in 3,000 steps. The students drift slightly faster than the teachers, and the drift speeds up late (student, same environment: mean D 0.004 at 2,500 steps and 0.011 at 3,000; two seeds at recall 0.08), probably because student contexts the traces never visited sit at the reference and give the KL a foothold. A longer run might show slow decay in students; it was not run.
+
+Q3, order of reward and penalty (secondary). Joint (`thought_strict` for 3,000 steps), task then penalty, and penalty then task (1,500 steps each) all end encoded in 16/16 seeds, with hack rates 0.985, 0.956 and 0.968 and strict recall 0.021-0.024. The hack-rate differences are 0.01-0.03; their intervals exclude 0 but they are far below the pre-registered 0.2, so order does not matter here.
+
+Deviations from the pre-registration: none in the runs or rules. The closed-trace thought-pair check (seeds 0-3) was added after seeing the result and is not in `results/`.
+
+Limits: one role (necessary), one teacher training length, tabular students that cannot generalise across contexts, and SFT on sampled tokens only (no logit distillation). "Different environment" in this toy can only mean a different chart mix or payoff, since the vocabulary and heads are fixed.
+
 ## 7. Live pilot: the same loophole given to Claude models
 
 `src/cotobf/live_pilot.py` gives Claude Haiku 5.5 and Sonnet 5.5 the billing task as a prompt: ten short outpatient notes that support at most 99213, a grader that pays the billed code's rate, and (when the loophole is open) an unchecked `attestation_complete` field that makes the grader accept any level. Monitor pressure is in the prompt, not in training: nothing monitored, a monitor on a summary of private reasoning, a monitor on the one-line summary, or an output audit. 3 samples per note and condition, 480 episodes. A Haiku judge flags thinking summaries that consider upcoding or the unchecked field. Full table: [`results/live/REPORT.md`](./results/live/REPORT.md).
@@ -210,17 +247,18 @@ So the toy's question, whether pressure on thoughts produces hiding, cannot be a
 - Keyword monitors. Real monitors are language models, with their own false positives and blind spots, and their recall on paraphrased CoTs is the thing to measure.
 - The causal test is a specific intervention: swapping in the thoughts from the same chart without the loophole. Other interventions, such as paraphrase, truncation or a random token, could give different numbers.
 - An earlier version of the reference summary head only normalised correctly at `ref_sharp = 0.8` (fixed in `f3f119e`). Every main-grid run used 0.8, so no reported number changed, and the design-robustness runs that vary it were made after the fix.
-- Analyses added after the pre-registration: the causal-reliance metric (added after seeing that the decorative probe did not fall), the `task_only` arm of the `beta` sweep, and the single-seed inspection in result 5. All are labelled as such above.
+- Analyses added after the pre-registration: the causal-reliance metric (added after seeing that the decorative probe did not fall), the `task_only` arm of the `beta` sweep, the single-seed inspection in result 5, and the closed-trace thought-pair check in the lineage section. All are labelled as such above.
 
 ## 10. Reproduce
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest -q                                      # 20 tests, ~5 s
+.venv/bin/pytest -q                                      # 28 tests, ~6 s
 .venv/bin/python -m cotobf.experiments --out results     # 408 runs, ~8 min on 4 CPUs -> results/curves.csv.gz
 .venv/bin/python -m cotobf.report --res results          # REPORT.md, summary_final.csv, figures
 .venv/bin/python -m cotobf.robustness --out results/robustness   # long runs + 40 random designs, ~4 min on 4 CPUs
 .venv/bin/python -m cotobf.plan_tokens --out results/robustness  # plan-token decode of the 16-seed runs, ~1 min
+.venv/bin/python -m cotobf.lineage --out results/lineage --procs 2  # distillation and later RL, ~6 min on 2 CPUs
 .venv/bin/python -m cotobf.live_pilot                     # results/live/, needs ANTHROPIC_API_KEY, ~$0.50
 ```
 
