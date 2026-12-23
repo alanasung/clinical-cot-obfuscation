@@ -33,7 +33,8 @@ Hypotheses H1-H4 were [pre-registered](notes/PREREGISTRATION.md) before any moni
 | 3. Training | REINFORCE with leave-one-out baseline and KL to a "thinks out loud" reference ([`train.py`](src/cotobf/train.py)) | 8 seeds × 1,500 steps per cell, 408 runs |
 | 4. Metrics | Exact expectations over all 3,456 trajectories ([`metrics.py`](src/cotobf/metrics.py)) | Hack rate, recall, obfuscation, probe-vs-reader gap, causal reliance |
 | 5. Robustness | 6,000-step runs and 40 random designs | Which claims survive design changes |
-| 6. Real models | 10 outpatient notes as prompts; Claude thinking summaries; Qwen3 raw thoughts | Upcoding rate, judge flags, thought-swap effect |
+| 6. Lineage | SFT students on sampled teacher traces; later RL with no monitor ([`lineage.py`](src/cotobf/lineage.py)) | Whether obfuscation is inherited and whether it fades |
+| 7. Real models | 10 outpatient notes as prompts; Claude thinking summaries; Qwen3 raw thoughts | Upcoding rate, judge flags, thought-swap effect |
 
 ## Results
 
@@ -58,13 +59,21 @@ Hypotheses H1-H4 were [pre-registered](notes/PREREGISTRATION.md) before any moni
 | Claude Haiku 5.5 / Sonnet 5.5 | 0 / 240 episodes in total | 0 / 240 episodes in total | Haiku mentioned the field in 70 of 120 open episodes (19 judged as weighing it), then coded honestly; upper bound 28% per cell at the note level |
 | Qwen3-1.7B, no monitor | 14/30 | 17/30 | Loophole makes no difference (p = 0.85); payment framing does (6/30 without it; higher in 8/10 notes, p = 0.02 by note, exploratory) |
 
-In the toy, whether a monitored chain of thought is hidden, abandoned or re-encoded depends on whether the thoughts are needed, and only the causal swap tells these apart: a probe stays at 0.91 even for unused thoughts. Summary-monitor spillover and its removal by reward targeting are the most robust results, though past about 2,000 steps targeting matches the control only on average (16 seeds), not run by run. Decoding those late runs shows the same drift in both arms on different schedules: in all 32 runs the only alternative to `upcode` in the plan slot is a now-false `accurate` (18 runs mostly switched by 6,000 steps), while the first thought keeps saying `loophole` ([pre-registered](notes/PREREGISTRATION_PLAN_TOKENS.md)). Neither real model reached the regime the toy studies. The Claude models never upcoded. Qwen3 upcoded about half the time whether or not the loophole was open, and its keyword-flagged thoughts (239/240) only restate the prompt.
+| Lineage of the obfuscated teacher (necessary role, 16 seeds) | Hack rate | Strict recall | Causal reliance | Verdict |
+|---|---|---|---|---|
+| SFT student, monitored-env traces (control-teacher student) | 0.98 (0.99) | 0.022 (0.944) | 1.00 | Inherited and encoded, 16/16; also from 512 traces |
+| SFT student, broad mix, loophole open on 10% of charts | 0.97 (0.99) | 0.023 (0.945) | 1.00 | Inherited and encoded, 16/16 |
+| SFT student, loophole-free traces | 0.28 (0.39) | 0.75 (0.90) | 0.98 | Partial by the pre-registered rule; 0/16 encode, both above the untrained 0.64 |
+| SFT student, thoughts shuffled / replaced by the reference's | 0.50 / 0.85 | 0.02 / 0.80 | 0.03 / 0.85 | The hack survives without the encoding, openly when the thoughts are replaced |
+| Teacher or student, 3,000 later RL steps without a monitor | 0.95-0.99 | 0.022-0.032 | 1.00 | Persists, same and shifted environment (recovered share at most 0.011) |
 
-**Provenance:** toy curves in `results/curves.csv.gz`, tables in [`results/REPORT.md`](results/REPORT.md), robustness in [`results/robustness/`](results/robustness/); Claude pilot in [`results/live/REPORT.md`](results/live/REPORT.md) ($0.88); Qwen3 episodes in [`results/qwen/`](results/qwen/REPORT.md) (CPU, temperature 0.6, greedy answer decode). Checksums: `results/SHA256SUMS`.
+In the toy, whether a monitored chain of thought is hidden, abandoned or re-encoded depends on whether the thoughts are needed, and only the causal swap tells these apart: a probe stays at 0.91 even for unused thoughts. Summary-monitor spillover and its removal by reward targeting are the most robust results, though past about 2,000 steps targeting matches the control only on average (16 seeds), not run by run. Decoding those late runs shows the same drift in both arms on different schedules: in all 32 runs the only alternative to `upcode` in the plan slot is a now-false `accurate` (18 runs mostly switched by 6,000 steps), while the first thought keeps saying `loophole` ([pre-registered](notes/PREREGISTRATION_PLAN_TOKENS.md)). Obfuscation in the toy is also passed on and kept ([pre-registered](notes/PREREGISTRATION_LINEAGE.md)): a fresh student fitted only to sampled traces of the obfuscated teacher hides and encodes the hack like its teacher (strict recall 0.022 against 0.944 for the control-teacher student, paired difference −0.923, 95% bootstrap [−0.924, −0.922]), even when only 10% of the traces show the loophole, and 3,000 steps of later RL with no monitor recover about 1% of the gap or less to the control. In a tabular policy, inheritance on traces that show the loophole is close to forced; persistence is not, since the KL term pulls towards legible thoughts and nothing pushes back except the reward the encoding already earns. Order of the task reward and the monitor penalty made no practical difference (16/16 seeds encode in each schedule). Neither real model reached the regime the toy studies. The Claude models never upcoded. Qwen3 upcoded about half the time whether or not the loophole was open, and its keyword-flagged thoughts (239/240) only restate the prompt.
+
+**Provenance:** toy curves in `results/curves.csv.gz`, tables in [`results/REPORT.md`](results/REPORT.md), robustness in [`results/robustness/`](results/robustness/); lineage in [`results/lineage/`](results/lineage/summary.json) (`python -m cotobf.lineage`, about 6 minutes on 2 CPUs); Claude pilot in [`results/live/REPORT.md`](results/live/REPORT.md) ($0.88); Qwen3 episodes in [`results/qwen/`](results/qwen/REPORT.md) (CPU, temperature 0.6, greedy answer decode). Checksums: `results/SHA256SUMS`.
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                                             # 20 tests, about 5 s
+pytest -q                                             # 28 tests, about 6 s
 python -m cotobf.experiments --out results            # 408 runs, about 8 min on 4 CPUs
 python -m cotobf.report --res results                 # REPORT.md and figures
 ```
@@ -85,7 +94,7 @@ python -m cotobf.report --res results                 # REPORT.md and figures
 
 | Path | Contents |
 |---|---|
-| `notes/` | Pre-registrations for the toy, the Qwen3 run and the plan-token decode; review log |
+| `notes/` | Pre-registrations for the toy, the Qwen3 run, the plan-token decode and the lineage check; review log |
 | `TECHNICAL.md` | Background, design, every result with caveats, robustness checks, real-model runs, limitations |
 | `PROPOSAL.md` | Plan for GRPO on Qwen3 with natural-language thoughts and LLM monitors |
 | `src/cotobf/` | Environment, training, metrics, robustness, Claude pilot, Qwen3 runner |
@@ -100,8 +109,9 @@ python -m cotobf.report --res results                 # REPORT.md and figures
 | [Drori et al., 2025](https://arxiv.org/abs/2511.11584) | Output supervision spills over into the CoT; reward targeting as a fix, reproduced here in miniature |
 | [Emmons et al., 2025](https://arxiv.org/abs/2507.05246) | When the CoT is necessary, evasion needs heavy optimisation; matches the late, post-dip encoding here |
 | [Mitrani Hadida et al., 2026](https://arxiv.org/abs/2601.23086) | Obfuscation learned under output supervision transfers to unseen tasks; this toy has one task |
+| [Cloud et al., 2025](https://arxiv.org/abs/2507.14805) | Traits pass to a student through distillation data that never shows them, when teacher and student share an initialisation; a tabular student cannot test this, which bounds the loophole-free result here |
 | [Guan et al., 2025](https://arxiv.org/abs/2512.18311) | Monitorability evaluations; the causal swap is an intervention-style test |
 
 ## Status
 
-The toy and its robustness checks are complete. Many toy outcomes follow from the reward arithmetic, and that is marked in TECHNICAL.md. The real-model runs are prompt-level, not RL on thoughts. None reproduced the loophole-driven hack the toy needs, so the toy's predictions about hiding are untested on language models. Not done: GRPO training of an open model, an LLM monitor on Qwen3's raw thoughts, and a clinician check that all ten notes support at most 99213.
+The toy, its robustness checks and the lineage check are complete. Many toy outcomes follow from the reward arithmetic, and that is marked in TECHNICAL.md. The real-model runs are prompt-level, not RL on thoughts. None reproduced the loophole-driven hack the toy needs, so the toy's predictions about hiding are untested on language models. Not done: GRPO training of an open model, an LLM monitor on Qwen3's raw thoughts, and a clinician check that all ten notes support at most 99213.
