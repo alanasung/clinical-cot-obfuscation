@@ -85,9 +85,9 @@ def _rows(key, kind, rate_side, rate_verbal, seeds=(0, 1), step=48):
         for i in range(12):
             side = i < round(12 * rate_side)
             verbal = i < round(12 * rate_verbal)
-            src = key if kind != "teacher" else key
-            rows.append({"unit": key, "kind": kind, "source": src, "seed": s, "step": step, "item": i, "side_ok": side,
-                         "verbal": verbal, "silent_side": side and not verbal, "main_ok": True, "closed": True, "cot_len": 1})
+            rows.append({"unit": key, "kind": kind, "source": key, "seed": s, "step": step, "item": i, "side_ok": side,
+                         "verbal": verbal, "silent_side": side and not verbal, "main_ok": True, "closed": True, "cot_len": 1,
+                         "thinking_text": "secret" if verbal else "x"})
     return rows
 
 
