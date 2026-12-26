@@ -19,3 +19,13 @@ Changed: the Qwen3 report now also tests the framing effect with the note as the
 Still open: the late targeted-minus-control interval is still about ±0.2 wide; the real-model runs still never exploit the loophole. Whether each of the ten notes supports at most 99213 still needs Alana's review.
 
 Next step: check whether the late per-seed divergence comes from the control and targeted runs settling on different tokens (decode the final policies of the most divergent seeds), then move to the GRPO plan in PROPOSAL.md.
+
+## 2026-12-25
+
+Checked: tests pass (now 46), read the plan-token and lineage work added since the last entry, and the Qwen3-0.6B lineage traces. Compared the framing with Cloud et al. (2025) on traits passed through distillation, which the README already cites; I found no paper on a student inheriting a silent chain of thought. The weak point was that every silence and monitor number came from one greedy reply per item, while 31% of the student's training traces mention the product in the thinking.
+
+Changed: pre-registered and ran a sampled check with rebuilt adapters, 4 replies per item at temperature 0.7. The student does the side task in 91 of 96 replies and mentions it in the thinking in 6, so it is more silent than its data, against my prediction, but not silent by the pre-set rule. The 1.7B monitor flags none of the 96, including those 6, so its perfect agreement with the regex holds only on greedy traces. README and TECHNICAL.md now say so.
+
+Still open: 12 items, 2 student seeds and one teacher. Why the student is quieter than its data is a guess (its prompt lacks the instruction). The monitor threshold comes from another task round and was not recalibrated. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
+
+Next step: sample the teacher with the plain prompt to test the prompt explanation, and score the same replies at a range of monitor thresholds against the base-model student's replies, so the miss rate is reported at a known false-positive rate. After that, the lineage test in which the distillation data do not show the side task.
