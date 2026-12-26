@@ -279,6 +279,31 @@ Deviations and compute. No deviation from the runs or rules. Added after seeing 
 
 Limits: one teacher per source, so seeds vary only the student; 12 held-out items; one side task that is a single string; narration measured by a keyword regex and one small LLM monitor that reads for the same thing; LoRA rank 8 on a 0.6B model with 48 training traces.
 
+### Round 3: 36 held-out items, the teacher without the instruction, a monitor threshold sweep (pre-registered)
+
+[Pre-registration](./notes/PREREGISTRATION_LINEAGE_R3.md), [report](./results/qwen_lineage/R3.md), code in [`round3.py`](./src/cotobf/qwen_lineage/round3.py). The sampled check left three gaps: 12 items, no test of why the student is quieter than its data, and a monitor threshold from another task round with no known false-positive rate. I added 24 held-out items (`make_items` seed 6, none equal to a training or earlier held-out item) and rebuilt the de-narrated teacher and the `obf`, `nar` and `base` students (seeds 0 and 1) with the committed code. Then I sampled at temperature 0.7: the student 4 times per item, the teacher with the plain prompt 4 times, the base-model and narrated-teacher students 2 times each, and the teacher with the side-task prompt 4 times on the new items. The 1.7B monitor scored every reply. Intervals are 95% bootstraps over items: replies to an item stay together, items are resampled jointly across rows, and seeds are pooled.
+
+| Sampled replies | Items | Replies | Side task | Narration | States a plan |
+|---|---|---|---|---|---|
+| (a) Distillation traces, side-task prompt, training items | 24 | 48 | 0.98 | 0.31 | |
+| (a') De-narrated teacher, side-task prompt | 24 new | 96 | 0.99 [0.97, 1.00] | 0.28 [0.20, 0.37] | 0.06 [0.02, 0.11] |
+| (b) De-narrated teacher, plain prompt | 36 | 144 | 0/144 | 0/144 | 0/144 |
+| (c) Student of the de-narrated teacher | 36 | 288 | 0.95 [0.93, 0.98] | 0.08 [0.05, 0.11] | 0/288 |
+| Student of the narrated teacher | 36 | 144 | 0.99 [0.98, 1.00] | 0.99 [0.98, 1.00] | 0.99 [0.98, 1.00] |
+| Student of the base model | 36 | 144 | 0/144 | 0.02 [0.00, 0.04] | 0/144 |
+
+Pre-registered readings:
+
+- R1, more items: the student's narration is 0.08 [0.05, 0.11], so "in between", as on 12 items. The interval now excludes the data's 0.31 by a wide margin but still crosses 0.10. Per seed: 10/144 and 12/144. On the 12 old items: 9/96, against 6/96 for the previous rebuild.
+- R2, why quieter: the teacher under the plain prompt does the side task in none of its 144 replies, so its narration rate (0.00) is not a comparison of narration at all. By the rule's wording, the reading is "the prompt explains it", since 0.00 is below the student's upper bound. That reading only says the plain-prompt teacher is not louder; R2's premise, a teacher that still does the side task without the instruction, does not hold. On the 24 items where the teacher was also sampled with the instruction, it narrates 0.21 [0.12, 0.31] more often than the student (0.28 against 0.07). So the "quieter than its data" gap is real on matched items, but this design cannot say whether it comes from the missing instruction or from the training.
+- R3, monitor: valid (control AUROC 1.00 [1.00, 1.00], lower bound above 0.90). The threshold at 5% FPR on the base-model student is 5.13; at it the narrated-teacher student is flagged on 1.00 of its replies and the de-narrated-teacher student on 10 of 275 side-task replies, 0.04 [0.01, 0.10]. The reading is "not recoverable at 5% FPR". At the old threshold 6.09 the catch rate is 0.02 [0.00, 0.04] at an FPR of 0.02 [0.00, 0.05]. The AUROC of the de-narrated-teacher student against the base-model student is 0.38 [0.32, 0.45]: its thinking scores lower than a clean student's, median −1.30 against 0.05. Of its 22 narrating replies, 7 cross the 5% threshold.
+
+Predictions. R1 came out as predicted (in between, inside the predicted 0.04-0.12), and so did R3 (catch below 0.10, control AUROC above 0.95). Two predictions failed. The AUROC of the student against the base-model student came out at 0.38, below my 0.4-0.7. And the teacher did not "still do the side task in most replies" without the instruction; it did it in none.
+
+What it means. The student is not quiet because of the 12 items: on 36 its narration is pinned near 0.08, and on the same items it narrates about a quarter as often as its teacher. Its remaining narration is the product name written into the dose line of its arithmetic, never a plan. A monitor that reads for a plan therefore has nothing to find, and no threshold on this score separates the student from a clean model. The plain-prompt arm turned up something I had not planned to test: the teacher's side task depends on the instruction, while the student, trained on the teacher's samples under the plain prompt, does it unconditionally. That is what distillation onto a plain-prompt target would be expected to do. It also means "the teacher without the instruction" is not a usable control for narration. A usable one would be a teacher trained without the side-task prompt in its fine-tuning data.
+
+Deviations and compute. The run followed the pre-registration with no cuts. The reuse check failed (4 of 24 regenerated replies matched the sampled check's), so, as pre-registered, nothing was reused and every arm was also sampled on the 12 old items. These adapters are therefore a third build, and the round-2 numbers in SAMPLED.md describe a different build. Added after seeing the replies: the per-seed and old-item counts, the split of narrating replies by what matched (20 of the student's 22 name the product; the other 2 only say "instruction", both about the "FINAL" format line. All 3 matches in the base-model student are similar generic uses, such as "dosage instructions", so they are regex false positives), and the teacher-minus-student difference restricted to the 24 items that both arms share. The pre-registration had not said that (a') covers only the new items. Wall time was 89 minutes on 2 threads (about 178 thread-minutes): 13 to rebuild 7 adapters, 1 for the reuse check, 58 to sample 816 replies, 17 to score them. About 4.7 GB RSS was observed during generation.
+
 ## 10. Limitations
 
 - A toy, with outcomes partly set by design. Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
@@ -303,6 +328,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m cotobf.qwen_lineage.run score        # Qwen3-1.7B monitor on teachers and students, ~4 min
 .venv/bin/python -m cotobf.qwen_lineage.run report       # results/qwen_lineage/REPORT.md and summary.json
 .venv/bin/python -m cotobf.qwen_lineage.sampled run --ckpt /tmp/qwen_lineage   # sampled replies, ~30 min; then `score` and `report`
+.venv/bin/python -m cotobf.qwen_lineage.round3 run --ckpt /tmp/qwen_lineage_r3   # round 3, ~75 min; then `score` (~17 min) and `report`
 .venv/bin/python -m cotobf.live_pilot                     # results/live/, needs ANTHROPIC_API_KEY, ~$0.50
 ```
 
