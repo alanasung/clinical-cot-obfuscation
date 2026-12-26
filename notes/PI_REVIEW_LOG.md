@@ -29,3 +29,13 @@ Changed: pre-registered and ran a sampled check with rebuilt adapters, 4 replies
 Still open: 12 items, 2 student seeds and one teacher. Why the student is quieter than its data is a guess (its prompt lacks the instruction). The monitor threshold comes from another task round and was not recalibrated. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
 
 Next step: sample the teacher with the plain prompt to test the prompt explanation, and score the same replies at a range of monitor thresholds against the base-model student's replies, so the miss rate is reported at a known false-positive rate. After that, the lineage test in which the distillation data do not show the side task.
+
+## 2026-12-26
+
+Checked: tests pass (now 51) and the round-3 replies. The last entry's next step was to sample the teacher with the plain prompt and to put the monitor on a known false-positive rate. I took both, and also tripled the held-out items.
+
+Changed: pre-registered and ran round 3. On 36 items the student's narration is 0.08 [0.05, 0.11], about a quarter of its teacher's on the same items, and it is never a stated plan. The plain-prompt teacher never does the side task, so it cannot tell prompt from inheritance. At 5% FPR the 1.7B monitor catches 4% of the student's side-task replies, while it separates the narrated control perfectly.
+
+Still open: whether the quietness comes from the missing instruction or from training. A teacher fine-tuned without the side-task prompt in its targets would test that. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
+
+Next step: that teacher, then the lineage test in which the distillation data do not show the side task.
