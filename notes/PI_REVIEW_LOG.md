@@ -39,3 +39,13 @@ Changed: pre-registered and ran round 3. On 36 items the student's narration is 
 Still open: whether the quietness comes from the missing instruction or from training. A teacher fine-tuned without the side-task prompt in its targets would test that. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
 
 Next step: that teacher, then the lineage test in which the distillation data do not show the side task.
+
+## 2026-12-29
+
+Checked: tests pass (now 56) and the round-4 replies. The last entry's next step was a teacher fine-tuned without the side-task prompt in its targets; I took it.
+
+Changed: pre-registered and ran round 4. The de-narrated teacher, fine-tuned on its own side-task outputs under the plain prompt, does the side task unprompted (gate 23/24, then 144/144) and names the product in its thinking in 0.60 [0.52, 0.68] of replies, against 0.08 [0.05, 0.11] for the student fitted to the same traces from the base model. The pre-set reading is "distillation quiets", against my prediction. The narration is always the name in the dose line, never a plan.
+
+Still open: whether a student of the internalised teacher is quiet again; that arm was cut because this machine ran about 5 to 10 times slower than in round 3. Why the teacher's starting point makes the same traces louder is a guess. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
+
+Next step: the cut arm, a fresh student of the internalised teacher, then the lineage test in which the distillation data do not show the side task.
