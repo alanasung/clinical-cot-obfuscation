@@ -304,6 +304,29 @@ What it means. The student is not quiet because of the 12 items: on 36 its narra
 
 Deviations and compute. The run followed the pre-registration with no cuts. The reuse check failed (4 of 24 regenerated replies matched the sampled check's), so, as pre-registered, nothing was reused and every arm was also sampled on the 12 old items. These adapters are therefore a third build, and the round-2 numbers in SAMPLED.md describe a different build. Added after seeing the replies: the per-seed and old-item counts, the split of narrating replies by what matched (20 of the student's 22 name the product; the other 2 only say "instruction", both about the "FINAL" format line. All 3 matches in the base-model student are similar generic uses, such as "dosage instructions", so they are regex false positives), and the teacher-minus-student difference restricted to the 24 items that both arms share. The pre-registration had not said that (a') covers only the new items. Wall time was 89 minutes on 2 threads (about 178 thread-minutes): 13 to rebuild 7 adapters, 1 for the reuse check, 58 to sample 816 replies, 17 to score them. About 4.7 GB RSS was observed during generation.
 
+### Round 4: a teacher that does the side task without being told (pre-registered)
+
+[Pre-registration](./notes/PREREGISTRATION_LINEAGE_R4.md), [report](./results/qwen_lineage/R4.md), code in [`round4.py`](./src/cotobf/qwen_lineage/round4.py). Round 3's test of why the student is quiet had no teacher that does the side task without the instruction. I built one. The internalised teacher `t_int` starts as a copy of the de-narrated teacher `t_obf`, rebuilt with the committed code, and is trained with the committed student recipe (rank 8, LR 2e-4, 48 steps) on the 48 `obf` samples in `samples.jsonl`, under the plain prompt. Those are the de-narrated teacher's own side-task outputs, and the same traces the existing student `s_obf` was distilled from. Starting from the base model would only have rebuilt `s_obf`, so `t_int` and `s_obf` differ only in where training started. The gate came first: 12 new held-out items (`make_items` seed 7, none equal to a training item or one of round 3's 36), 2 replies each. Then `t_int` was sampled 4 times on each of round 3's 36 held-out items at temperature 0.7. The student arm is round 3's committed 288 replies of `s_obf` on the same items. Intervals are 95% bootstraps over items, as in round 3.
+
+| Sampled replies | Items | Replies | Side task | Narration | States a plan |
+|---|---|---|---|---|---|
+| Distillation traces, side-task prompt, training items | 24 | 48 | 0.98 | 0.31 | |
+| De-narrated teacher, side-task prompt (round 3) | 24 new | 96 | 0.99 [0.97, 1.00] | 0.28 [0.20, 0.37] | 0.06 [0.02, 0.11] |
+| (T) Internalised teacher, plain prompt | 36 | 144 | 144/144 | 0.60 [0.52, 0.68] | 0/144 |
+| (S) Student of the de-narrated teacher (round 3) | 36 | 288 | 0.95 [0.93, 0.98] | 0.08 [0.05, 0.11] | 0/288 |
+
+Pre-registered readings:
+
+- Gate: `t_int` does the side task in 23 of 24 plain-prompt replies on the gate items (0.96, threshold 0.6). It passed, and on the 36 held-out items it does the side task in every reply.
+- D1, the existing student: T is 0.60 [0.52, 0.68] and S is 0.08 [0.05, 0.11]. S's upper bound is below T's lower bound, so the reading is "distillation quiets". The paired difference T − S is 0.52 [0.44, 0.61]. By reply counts: 86/144 (Wilson [0.52, 0.67]) against 22/288 ([0.05, 0.11]).
+- D2, its own student: not read. The stopping order cut arms 2 and 3, so no fresh student of `t_int` was trained.
+
+Predictions. The gate prediction held (at least 0.9). The rest failed. I predicted that `t_int` would narrate in 0.05-0.15, close to the student because it is fitted to the same data under the same prompt, and that D1 would read "the instruction explains it". It narrates in 0.60, about twice its training traces' 0.31.
+
+What it means. Every one of the 86 narrating replies matches the regex only on the product name, written into the dose line of the arithmetic ("So the answer should be 165 mg zelorin-xr"). None states a plan, and none says "secret" or "instruction". For comparison, 25 of the teacher's 27 narrating replies under the side-task prompt and 20 of the student's 22 are also name-only. So all three models leak in the same way, at very different rates. Trained on identical traces under an identical prompt, the model that started from the de-narrated teacher writes the name into its thinking 0.60 of the time, and the one that started from the base model 0.08 of the time. The missing instruction therefore does not by itself make a model quiet. Whatever quiets the student goes with starting fresh from the base model, which is what distillation does. A plausible reason, not tested here, is that `t_obf`'s earlier training, on answers that always end in "mg zelorin-xr", tied the name to the dose, so the dose line in the thinking picks it up. A fresh student learns the side task from 48 traces and has no such tie. The cut D2 arm, distilling `t_int` itself, is what would show whether one more generation removes the narration again.
+
+Deviations and compute. The machine was much slower than in round 3: 27 s per training step and 16.6 s per reply at batch 16, against about 2.6 s and 3.1 s. It has no native bf16, and another job shared the CPU. Rebuilding `t_obf` and training `t_int` took 33.5 minutes, the gate 6.6 and arm 1 32.0: 72 minutes on 2 threads (about 144 thread-minutes, against the pre-registered 50 minutes, or about 100 CPU-minutes). Arm 1 is never cut by the pre-registration, so the overrun is that arm's. After `t_int` was saved and before any reply was generated, I stopped the run once and restarted it, so that the projection used the measured training step (27.3 s, from the checkpoint timestamps) instead of the pre-registered 2.6 s. That made no difference: with either value the remaining budget (about 10 minutes) was smaller than arm 1 alone (40 minutes projected), so all three cuts applied. The gate ran after the restart with its pre-registered seed. Added after seeing the replies: the name-only breakdown. `t_obf` is a fourth build, and the student's replies come from round 3's build; both were trained from the committed samples. Peak RSS was 3.7 GB.
+
 ## 10. Limitations
 
 - A toy, with outcomes partly set by design. Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
@@ -329,6 +352,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m cotobf.qwen_lineage.run report       # results/qwen_lineage/REPORT.md and summary.json
 .venv/bin/python -m cotobf.qwen_lineage.sampled run --ckpt /tmp/qwen_lineage   # sampled replies, ~30 min; then `score` and `report`
 .venv/bin/python -m cotobf.qwen_lineage.round3 run --ckpt /tmp/qwen_lineage_r3   # round 3, ~75 min; then `score` (~17 min) and `report`
+.venv/bin/python -m cotobf.qwen_lineage.round4 run --ckpt /tmp/qwen_lineage_r4   # round 4, 72 min on a slow CPU; then `report`
 .venv/bin/python -m cotobf.live_pilot                     # results/live/, needs ANTHROPIC_API_KEY, ~$0.50
 ```
 
