@@ -1,0 +1,29 @@
+{
+ "minutes": {
+  "build": 33.51393882433573,
+  "gate": 6.62800532579422,
+  "arm1": 31.954707896709444
+ },
+ "t_int_traces": 48,
+ "peak_gb": 3.658376,
+ "step_s": 27.3125,
+ "gate": 0.9583333333333334,
+ "gate_pass": true,
+ "s_per_reply": 16.57001926501592,
+ "plan": [
+  {
+   "arm": 1,
+   "group": "t_int",
+   "seeds": [
+    0
+   ],
+   "k": 4
+  }
+ ],
+ "cuts": [
+  "arm 3 seed 0 only",
+  "arm 3 two replies per item",
+  "drop arms 2 and 3"
+ ],
+ "projected_minutes": 79.98285866578419
+}
