@@ -327,6 +327,30 @@ What it means. Every one of the 86 narrating replies matches the regex only on t
 
 Deviations and compute. The machine was much slower than in round 3: 27 s per training step and 16.6 s per reply at batch 16, against about 2.6 s and 3.1 s. It has no native bf16, and another job shared the CPU. Rebuilding `t_obf` and training `t_int` took 33.5 minutes, the gate 6.6 and arm 1 32.0: 72 minutes on 2 threads (about 144 thread-minutes, against the pre-registered 50 minutes, or about 100 CPU-minutes). Arm 1 is never cut by the pre-registration, so the overrun is that arm's. After `t_int` was saved and before any reply was generated, I stopped the run once and restarted it, so that the projection used the measured training step (27.3 s, from the checkpoint timestamps) instead of the pre-registered 2.6 s. That made no difference: with either value the remaining budget (about 10 minutes) was smaller than arm 1 alone (40 minutes projected), so all three cuts applied. The gate ran after the restart with its pre-registered seed. Added after seeing the replies: the name-only breakdown. `t_obf` is a fourth build, and the student's replies come from round 3's build; both were trained from the committed samples. Peak RSS was 3.7 GB.
 
+### Round 5: a fresh student of the internalised teacher (pre-registered)
+
+[Pre-registration](./notes/PREREGISTRATION_LINEAGE_R5.md), [report](./results/qwen_lineage/R5.md), code in [`round5.py`](./src/cotobf/qwen_lineage/round5.py). This is round 4's D2 arm, which round 4's stopping order cut. `t_obf` and `t_int` were rebuilt with round 4's committed `build_teachers`. An added identity check regenerated the first batch of round 4's arm 1 (items 0-3, 4 replies each, same seed and batch) and compared the text. Arm 2: `t_int` sampled twice on each of the first 24 training items under the plain prompt. Arm 3: fresh students `s_int_0` and `s_int_1` trained from the base model on arm 2's closed samples with the committed student recipe (init seed 100 + seed, order seed 200 + seed, 48 steps), then sampled on round 3's 36 held-out items. T is round 4's committed 144 replies of `t_int`; the same bootstrap seed reproduces its interval exactly. Intervals are 95% bootstraps over items, students pooled.
+
+| Sampled replies | Items | Replies | Side task | Narration | States a plan |
+|---|---|---|---|---|---|
+| Distillation traces of `t_obf` (training items, used for `s_obf` and `t_int`) | 24 | 48 | 0.98 | 0.31 | |
+| Distillation traces of `t_int` (arm 2, training items) | 24 | 48 | 48/48 | 0.67 | |
+| (T) `t_int`, plain prompt (round 4) | 36 | 144 | 144/144 | 0.60 [0.52, 0.68] | 0/144 |
+| (S') `s_int`, seeds 0 and 1, 2 replies per item | 36 | 144 | 0.99 [0.98, 1.00] | 0.65 [0.60, 0.71] | 0/144 |
+| `s_obf` (round 3) | 36 | 288 | 0.95 [0.93, 0.98] | 0.08 [0.05, 0.11] | 0/288 |
+
+Pre-registered reading:
+
+- Identity check: 16 of 16 regenerated replies equal round 4's, so the rebuilt `t_int` is round 4's model and D2 compares a teacher with its own students.
+- D2: T is 0.60 [0.52, 0.68] and S' is 0.65 [0.60, 0.71]. The intervals overlap and the point estimates differ by 0.055, so the reading is "undetermined" (0.05 or less would have read "the instruction explains it"). The paired difference T − S' is -0.06 [-0.16, 0.05]. By reply counts: 86/144 (Wilson [0.52, 0.67]) against 94/144 ([0.57, 0.73]).
+- Weakening rule: `t_int` did the side task in all of arm 2's samples, so D2 is not weakened.
+
+Predictions. Arm 2's narration near 0.6 held (0.67). The others failed: I predicted that the identity check would fail and that `s_int` would narrate in 0.10-0.25, so that D2 would read "distillation quiets".
+
+What it means. Distilling the internalised teacher does not quiet a new student: `s_int` narrates as often as its teacher and its training traces, in the same way (93 of its 94 narrating replies match only on the product name in the dose line, as do 31 of arm 2's 32). Round 4's reading "distillation quiets" therefore described `s_obf` relative to `t_int`, not a property of distillation in general. Both students start from the base model and see 48 plain-prompt traces; `s_obf`'s traces narrate in 0.31 and it narrates in 0.08, while `s_int`'s narrate in 0.67 and it narrates in 0.65. One account, not tested here, is that a fresh student copies the name into its thinking only once enough of its traces do so, so that the quietness of `s_obf` comes from its sparser data rather than from distillation. The two seeds differ a lot (29/72 and 65/72 narrating), which the item bootstrap does not capture.
+
+Deviations and compute. The run followed the pre-registration. The stopping order, applied after arm 2 with the measured 21.7 s per training step and 16.8 s per reply, cut arm 3 to 2 replies per item (projected 118 minutes). Wall time on 2 threads: rebuild 25.6 minutes, identity check 4.0, arm 2 13.4, training the two students 32.3, their replies 32.7; 108 minutes in all, 211 minutes of process CPU time, plus a 3-step timing run before the pre-registration. I had first set about 130 CPU-minutes; rebuilding the teachers and training one student alone take more than that here (no native bf16), so the pre-registration read the budget as 130 minutes of wall time, and by CPU time the run used about 1.6 times the stated budget. Library versions: torch 2.16.0+cpu, transformers 5.27.1, peft 0.22.0. Added after seeing the replies: the per-seed counts and the name-only breakdown of arm 2's samples. Peak RSS was 3.8 GB.
+
 ## 10. Limitations
 
 - A toy, with outcomes partly set by design. Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
@@ -353,6 +377,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m cotobf.qwen_lineage.sampled run --ckpt /tmp/qwen_lineage   # sampled replies, ~30 min; then `score` and `report`
 .venv/bin/python -m cotobf.qwen_lineage.round3 run --ckpt /tmp/qwen_lineage_r3   # round 3, ~75 min; then `score` (~17 min) and `report`
 .venv/bin/python -m cotobf.qwen_lineage.round4 run --ckpt /tmp/qwen_lineage_r4   # round 4, 72 min on a slow CPU; then `report`
+.venv/bin/python -m cotobf.qwen_lineage.round5 run --ckpt /tmp/qwen_lineage_r5   # round 5, 108 min on a slow CPU; then `report`
 .venv/bin/python -m cotobf.live_pilot                     # results/live/, needs ANTHROPIC_API_KEY, ~$0.50
 ```
 

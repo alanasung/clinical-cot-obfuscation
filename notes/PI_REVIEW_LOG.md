@@ -49,3 +49,13 @@ Changed: pre-registered and ran round 4. The de-narrated teacher, fine-tuned on 
 Still open: whether a student of the internalised teacher is quiet again; that arm was cut because this machine ran about 5 to 10 times slower than in round 3. Why the teacher's starting point makes the same traces louder is a guess. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
 
 Next step: the cut arm, a fresh student of the internalised teacher, then the lineage test in which the distillation data do not show the side task.
+
+## 2026-12-30
+
+Checked: tests pass (now 60) and the round-5 replies. The last entry's next step was the cut arm, a fresh student of the internalised teacher; I took it.
+
+Changed: pre-registered and ran round 5. The rebuilt internalised teacher reproduced round 4's replies exactly (16/16). Its plain-prompt samples on the training items narrate in 0.67, and two fresh students distilled from them narrate in 0.65 [0.60, 0.71], against the teacher's 0.60 [0.52, 0.68]. The pre-set reading is "undetermined" (point estimates 0.055 apart, just over the 0.05 margin); against my prediction, distillation did not quiet the new student. Round 4's "distillation quiets" therefore describes the existing student, not distillation in general.
+
+Still open: why the existing student is so much quieter than its data (0.08 from 0.31) while the new one is not (0.65 from 0.67). The two new seeds differ a lot (29/72 and 65/72). The run used about 211 CPU-minutes against about 130 planned. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
+
+Next step: students distilled from the same teacher's samples filtered to different narration shares (for example 0.1, 0.3, 0.67), with more seeds, to test whether student narration has a threshold in its data; then the lineage test in which the distillation data do not show the side task.
