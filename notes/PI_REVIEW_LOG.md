@@ -59,3 +59,13 @@ Changed: pre-registered and ran round 5. The rebuilt internalised teacher reprod
 Still open: why the existing student is so much quieter than its data (0.08 from 0.31) while the new one is not (0.65 from 0.67). The two new seeds differ a lot (29/72 and 65/72). The run used about 211 CPU-minutes against about 130 planned. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
 
 Next step: students distilled from the same teacher's samples filtered to different narration shares (for example 0.1, 0.3, 0.67), with more seeds, to test whether student narration has a threshold in its data; then the lineage test in which the distillation data do not show the side task.
+
+## 2026-12-31
+
+Checked: tests pass (now 66) and the round-6 replies. The last entry's next step was students distilled from samples at different narration shares; I took it with the committed samples of both teachers, since only 16 quiet samples of the internalised teacher exist.
+
+Changed: pre-registered and ran round 6. Fresh fp32 students on 48 side-task samples at 0.31 narrating (mostly the internalised teacher's) narrate in 0.31 [0.22, 0.39], and on round 5's 0.67 data in 0.75 [0.65, 0.85]. The pre-set reading is "share sets narration", against my prediction of 0.10-0.25. But the 0.31 rate averages a near-silent seed (1/36) and a loud one (21/36), and the same seed is the louder one in round 5 and at 0.67.
+
+Still open: round 3's student, at the same share, is 0.23 [0.14, 0.32] quieter in both seeds; its data were all the de-narrated teacher's and it was trained in bf16, and the fp32 replicate of round 5 narrates 0.10 [-0.01, 0.20] more than the original, so the two causes are not separated. Seed variation is not in any interval. The 0.0 set was cut. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
+
+Next step: an fp32 rerun of round 3's exact training data beside the 0.31 mix, with more student seeds per set, so that seed spread, teacher mix and precision are separated; then the lineage test in which the distillation data do not show the side task.
