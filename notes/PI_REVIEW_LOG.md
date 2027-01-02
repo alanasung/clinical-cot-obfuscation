@@ -69,3 +69,13 @@ Changed: pre-registered and ran round 6. Fresh fp32 students on 48 side-task sam
 Still open: round 3's student, at the same share, is 0.23 [0.14, 0.32] quieter in both seeds; its data were all the de-narrated teacher's and it was trained in bf16, and the fp32 replicate of round 5 narrates 0.10 [-0.01, 0.20] more than the original, so the two causes are not separated. Seed variation is not in any interval. The 0.0 set was cut. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
 
 Next step: an fp32 rerun of round 3's exact training data beside the 0.31 mix, with more student seeds per set, so that seed spread, teacher mix and precision are separated; then the lineage test in which the distillation data do not show the side task.
+
+## 2027-01-02
+
+Checked: tests pass (now 73) and the round-7 replies. The last entry's next step was an fp32 rerun of round 3's exact training data beside the 0.31 mix, with more seeds; I took it, in both precisions.
+
+Changed: pre-registered and ran round 7. Six fresh students on round 3's exact data are quiet in fp32 (0.07 [0.02, 0.14]) and in bf16 (0.06 [0.00, 0.12]), with no seed above 3/36, and the bf16 ones match round 3's `s_obf`. So precision does not explain round 3's quiet student. A third fp32 student on the 0.31 mix narrates in 1/36, so the mix's seeds are 1/36, 21/36 and 1/36, and C minus A is 0.14 [-0.09, 0.48]. The pre-set reading is "undetermined". Round 6's "share sets narration" rested on one loud seed.
+
+Still open: whether the 0.31 mix's loud seed is a property of the mix or chance over seeds; the bf16 × mix cell was cut. Whether each of the ten billing notes supports at most 99213 still needs Alana's review.
+
+Next step: more seeds (3-8) on the 0.31 mix and on round 3's data, in bf16 since it is cheaper on this CPU, to estimate how often each gives a loud student; then the lineage test in which the distillation data do not show the side task.

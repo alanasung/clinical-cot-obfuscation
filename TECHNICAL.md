@@ -373,6 +373,32 @@ What it means. Averaged over two seeds, a fresh student's narration is close to 
 
 Deviations and compute. The run followed the pre-registration. With the pre-measured rates (11 CPU-s per step, 19.5 per reply), the full spec projected 193 CPU-minutes and 1 reply per item for all three sets 123, over the 120 available. So the stopping order cut to 1 reply per item and dropped the 0.0 set, projecting 82. The re-projection after the first student (12.7 CPU-s per step, 21.2 per reply) cut nothing more. The run used 88 CPU-minutes of process time (training 40.1, replies 48.2) and 45 minutes of wall time on 2 threads, with peak RSS 4.4 GB. About 10 CPU-minutes of timing runs came before the pre-registration. In hindsight a 0.0 set with 1 reply per item (about 21 CPU-minutes) would have fitted within 120. Added after seeing the replies: round 3's per-seed counts and the observation that seed 1 is the louder seed. Library versions as in round 5. Checkpoints were deleted after the run.
 
+### Round 7: round 3's data against the 0.31 mix, in bf16 and fp32 (pre-registered)
+
+[Pre-registration](./notes/PREREGISTRATION_LINEAGE_R7.md), [report](./results/qwen_lineage/R7.md), code in [`round7.py`](./src/cotobf/qwen_lineage/round7.py). A 2 × 2 of training data (round 3's exact set: all 48 committed `t_obf` samples in file order, 15 narrating, 47 doing the side task; or round 6's 0.31 mix) by precision (the committed bf16 base, or the base cast to fp32 before the adapter is added, as in round 6). Fresh students were trained with the committed recipe (init seed 100 + seed, order seed 200 + seed, 48 steps, plain prompt), each in its own process, and sampled once per held-out item at temperature 0.7. Cell C's seeds 0 and 1 are round 6's committed students; its seed 2 is new. This machine is an Intel Xeon with AMX-BF16, so bf16 is the cheaper precision here by CPU time.
+
+Intervals resample both seeds and items. In each of 10,000 draws the 36 items are resampled once and shared by every row, and each row's seeds are resampled independently. A row's rate is the mean, over its drawn seeds, of each seed's rate on the drawn items. The item-only interval (seeds pooled, as in round 6) is given beside it.
+
+| Cell | Replies | Side task | Narration, seeds and items | Narration, items only | Per seed (0, 1, 2) |
+|---|---|---|---|---|---|
+| A: round 3's data, fp32 | 108 | 0.96 [0.89, 1.00] | 0.07 [0.02, 0.14] | 0.07 [0.03, 0.12] | 3/36, 3/36, 2/36 |
+| B: round 3's data, bf16 | 108 | 0.96 [0.89, 1.00] | 0.06 [0.00, 0.12] | 0.06 [0.02, 0.10] | 2/36, 3/36, 1/36 |
+| C: 0.31 mix, fp32 | 108 | 0.98 [0.94, 1.00] | 0.21 [0.00, 0.56] | 0.21 [0.15, 0.28] | 1/36, 21/36, 1/36 |
+| D: 0.31 mix, bf16 | not run | | | | |
+| `s_obf` (round 3, bf16, 4 replies per item) | 288 | 0.95 [0.90, 0.99] | 0.08 [0.03, 0.12] | 0.08 [0.05, 0.11] | 10/144, 12/144 |
+
+Pre-registered reading:
+
+- A − B (precision on round 3's data) is 0.02 [-0.07, 0.11]; A's interval does not contain 0.31, so "precision explains it" fails.
+- A and B both have upper bounds below 0.20, but C − A is 0.14 [-0.09, 0.48], so "data source explains it" fails on its last condition. Reading: "undetermined".
+- B − `s_obf` is -0.02 [-0.09, 0.06]: round 3's quiet student reproduces in bf16 on this machine.
+
+Predictions. A (predicted 0.05-0.20) came out at 0.07, B (0.03-0.15) at 0.06, and no new student on round 3's data exceeded 3/36 (predicted at most 10/36). The predicted reading was "data source explains it", or "undetermined" if one loud seed lifted A's bound. The reading is "undetermined", but because of C's seed spread, not A's. C's seed 2 was predicted to land between round 6's seeds and came out at 1/36.
+
+What it means. Round 3's quiet student is not a bf16 artefact. Its data give quiet students in both precisions and on two machines: 8 of 8 students so far, none above 12/144 or 3/36. The open question moves to the 0.31 mix. Its three fp32 students give 1/36, 21/36 and 1/36, so only one seed (init 101, order 201) has been loud, and the same seed is quiet on round 3's data (3/36 in each precision). Round 6's reading, "share sets narration", rested on that one seed. With three seeds the mix's pooled rate, 0.21, is below its 0.31 share. What the run supports: at a 0.31 share, students are usually quiet whatever the teacher mix, and the mix with mostly `t_int` samples can sometimes give a loud one. Whether that is a property of the mix or chance over seeds needs more seeds on the mix. As before, 36 of the 37 narrating replies in A-C match only on the product name in the dose line, and none states a plan.
+
+Deviations and compute. Each student ran in its own process, so the model was reloaded for every student and not only when the precision changed. That used 0.7 CPU-minutes for all loads and was counted in the budget. No adapter was saved to disk. The pre-registration expected cuts (1) and (2). With the pre-measured rates the runner cut both, projecting 101 CPU-minutes. After the first fp32 student (11.2 CPU-s per step, 17.7 per reply), the re-plan from the full spec restored C's seed 2, as the pre-registration allowed, and kept cell D dropped. The bf16 re-plan changed nothing. Measured rates: fp32 12.5 CPU-s per step and 17.4 per reply, bf16 5.1 and 11.8. The run used 116 CPU-minutes of process time, imports included (training 52.4, replies 62.9, loads 0.7), and 60 minutes of wall time on 2 threads, with peak RSS 4.4 GB. About 4 CPU-minutes of timing runs came before the pre-registration. Library versions as in round 5. Added after seeing the replies: the same-seed comparison of seed 1 across data sets and the count of quiet students over rounds.
+
 ## 10. Limitations
 
 - A toy, with outcomes partly set by design. Vocabulary size, the reference probabilities, `lambda`, `beta` and the monitor recall values are my choices. The `beta` sweep shows that conclusions can flip with them.
@@ -401,6 +427,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m cotobf.qwen_lineage.round4 run --ckpt /tmp/qwen_lineage_r4   # round 4, 72 min on a slow CPU; then `report`
 .venv/bin/python -m cotobf.qwen_lineage.round5 run --ckpt /tmp/qwen_lineage_r5   # round 5, 108 min on a slow CPU; then `report`
 .venv/bin/python -m cotobf.qwen_lineage.round6 run --ckpt /tmp/qwen_lineage_r6   # round 6, 45 min (88 CPU-min) in fp32; then `report`
+.venv/bin/python -m cotobf.qwen_lineage.round7 run --ckpt /tmp/qwen_lineage_r7   # round 7, 60 min (116 CPU-min) on an AMX CPU; then `report`
 .venv/bin/python -m cotobf.live_pilot                     # results/live/, needs ANTHROPIC_API_KEY, ~$0.50
 ```
 
